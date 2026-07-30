@@ -232,31 +232,30 @@ Automatically summarizes the emergency mission including:
 
 ## Dashboard Overview
 
-![Dashboard Overview](screenshots/dashboard-overview.png)
-
+![Dashboard Overview](screenshots/dashboard-overview.jpg)
 ---
 
 ## YOLO Lane Occupancy Analysis
 
-![YOLO Lane Detection](screenshots/lane-occupancy.png)
+![YOLO Lane Detection](screenshots/lane-occupancy.jpg)
 
 ---
 
 ## AI Vision & Signal Priority
 
-![AI Vision](screenshots/ai-vision.png)
+![AI Vision](screenshots/ai-vision.jpg)
 
 ---
 
 ## Multilingual Voice Advisory
 
-![Voice Advisory](screenshots/voice-advisory.png)
+![Voice Advisory](screenshots/voice-advisory.jpg)
 
 ---
 
 ## Incident Report
 
-![Incident Report](screenshots/incident-report.png)
+![Incident Report](screenshots/incident-report.jpg)
 
 ---
 
