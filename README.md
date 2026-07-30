@@ -1,6 +1,6 @@
 # 🚑 JAN-PATH
 
-# AI-Assisted Emergency Vehicle Traffic Intelligence System
+## AI-Assisted Emergency Vehicle Traffic Intelligence System
 
 > **An AI-powered traffic intelligence platform that predicts ambulance arrival, analyzes lane occupancy using YOLOv8, prioritizes traffic signals, generates multilingual voice advisories, and creates post-incident reports to improve emergency response efficiency.**
 
@@ -52,24 +52,67 @@ The system:
 
 # 🏗️ System Architecture
 
-```text
-Emergency Vehicle
-        │
-        ▼
-FastAPI Backend
-        │
-        ├── ETA Engine
-        ├── Junction Decision Engine
-        ├── Direction Filter
-        ├── Lane Selection Engine
-        ├── YOLOv8 Lane Occupancy
-        ├── Signal Priority Logic
-        ├── Multilingual Voice Advisory
-        └── Incident Report Generator
-                 │
-                 ▼
-          React Dashboard
+```mermaid
+graph TD
+
+A[🚑 Emergency Vehicle Simulator] --> B[FastAPI Backend]
+
+B --> C[ETA Engine]
+B --> D[Junction Decision Engine]
+B --> E[Direction Filter]
+B --> F[YOLOv8 Lane Occupancy]
+B --> G[Lane Selection Engine]
+B --> H[Signal Priority Logic]
+B --> I[Multilingual Voice Advisory]
+B --> J[Incident Report Generator]
+
+F --> G
+G --> H
+H --> I
+
+C --> K[React Dashboard]
+D --> K
+F --> K
+G --> K
+H --> K
+I --> K
+J --> K
+
+K --> L[🗺️ Live Chennai Map]
+K --> M[⏱️ Emergency ETA]
+K --> N[🤖 AI Decision Reasoning]
+K --> O[🚦 Traffic Lane Matrix]
+K --> P[📹 AI Vision Analytics]
+K --> Q[🚥 Signal Intersection]
+K --> R[🔊 Public Voice Advisory]
+K --> S[📊 Incident Report Panel]
+
+I --> T[Sarvam AI]
+I --> U[Local pyttsx3]
+U --> V[Cached MP3]
+
+B -. Future Integration .-> W[Smart City Infrastructure]
 ```
+
+### System Workflow
+
+1. The Ambulance Simulator continuously updates the emergency vehicle location.
+
+2. The FastAPI backend calculates the Estimated Time of Arrival (ETA) for upcoming junctions.
+
+3. When the ETA reaches the configured threshold, the Junction Decision Engine activates the required intersection.
+
+4. The Direction Filter identifies only the lanes that support the ambulance's intended movement.
+
+5. YOLOv8 analyzes traffic videos and estimates lane occupancy for each valid lane.
+
+6. The Lane Selection Engine selects the least congested direction-compatible lane.
+
+7. The Signal Priority Logic grants **FORCE GREEN** priority to the selected lane.
+
+8. Sarvam AI generates multilingual emergency announcements with automatic local TTS and cached MP3 fallback.
+
+9. After the emergency route is completed, the Incident Report Generator summarizes the operation and displays the results on the React dashboard.
 
 ---
 
@@ -233,11 +276,17 @@ Automatically summarizes the emergency mission including:
 ## Dashboard Overview
 
 ![Dashboard Overview](screenshots/dashboard-overview.jpg)
+
+
+
 ---
 
 ## YOLO Lane Occupancy Analysis
 
 ![YOLO Lane Detection](screenshots/lane-occupancy.jpg)
+
+
+
 
 ---
 
@@ -245,17 +294,23 @@ Automatically summarizes the emergency mission including:
 
 ![AI Vision](screenshots/ai-vision.jpg)
 
+
+
 ---
 
 ## Multilingual Voice Advisory
 
 ![Voice Advisory](screenshots/voice-advisory.jpg)
 
+
+
 ---
 
 ## Incident Report
 
 ![Incident Report](screenshots/incident-report.jpg)
+
+
 
 ---
 
@@ -293,7 +348,8 @@ Department of Electronics and Communication Engineering
 
 Mailam Engineering College
 
-Anna University
+Affiliated to Anna University, Chennai
+
 
 ---
 
