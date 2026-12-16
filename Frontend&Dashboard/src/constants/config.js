@@ -1,4 +1,4 @@
-export const API_BASE_URL = "http://127.0.0.1:8000";
+export const API_BASE_URL = (process.env.REACT_APP_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
 export const POLLING_INTERVAL = 2000;
 export const AMBULANCE_ID = "AMB001";
 export const ETA_RED_THRESHOLD = 30;

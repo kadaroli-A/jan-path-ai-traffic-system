@@ -19,9 +19,10 @@ const LaneCard = ({ laneOccupancy, selectedLane, urgency }) => {
       <div className="space-y-1.5">
         {Object.entries(laneOccupancy).map(([laneId, count]) => {
           const isSelected = laneId === selectedLane;
-          const isCongested = count >= CONGESTION_THRESHOLD;
+          const known = Number.isFinite(count);
+          const isCongested = known && count >= CONGESTION_THRESHOLD;
           
-          const percentage = Math.min((count / 15) * 100, 100);
+          const percentage = known ? Math.min((count / 15) * 100, 100) : 0;
           
           let barColor = 'bg-text-muted';
           if (isHighUrgency) {
@@ -47,7 +48,7 @@ const LaneCard = ({ laneOccupancy, selectedLane, urgency }) => {
                     </span>
                   )}
                 </div>
-                <span className="text-[10px] text-text-muted font-semibold">{count} VEH</span>
+                <span className="text-[10px] text-text-muted font-semibold">{known ? `${count} VEH` : "NO COUNT"}</span>
               </div>
               <div className="w-full bg-ops-bg rounded-full h-1 overflow-hidden">
                 <div

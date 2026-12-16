@@ -69,6 +69,7 @@ def _should_use_fallback(error_text: str) -> bool:
         "403",  # Forbidden
         "auth",  # Authentication
         "timeout",  # Network timeout
+        "timed out",
         "connection",  # Connection error
         "quota",  # Quota exceeded
         "rate limit",  # Rate limiting message
@@ -126,10 +127,10 @@ def generate_tamil_tts(
     # STEP 1: Try Sarvam API (Primary)
     # ========================================
     
-    _get_sarvam_client()
-    if client is not None:
+    current_client = _get_sarvam_client()
+    if current_client is not None:
         try:
-            response = client.text_to_speech.convert(
+            response = current_client.text_to_speech.convert(
                 text=text,
                 target_language_code=language_code,
                 speaker="kavya",

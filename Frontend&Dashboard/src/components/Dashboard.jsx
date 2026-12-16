@@ -228,7 +228,7 @@ const Dashboard = ({
                   {junctionData.selected_lane}
                 </div>
                 <div className="sidebar-vehicle-count">
-                  {junctionData?.lane_occupancy?.[junctionData.selected_lane] || 0} vehicles
+                  {junctionData?.lane_occupancy?.[junctionData.selected_lane] ?? "Unknown"} vehicles
                 </div>
               </div>
             )}
@@ -384,6 +384,8 @@ const Dashboard = ({
   laneOccupancy={
     junctionData?.lane_occupancy || {}
   }
+  occupancyMode={junctionData?.occupancy_mode}
+  eligibleLaneIds={junctionData?.valid_lanes?.map(lane => lane.lane_id)}
 
   selectedLane={
     junctionData?.selected_lane || ''
@@ -409,6 +411,7 @@ const Dashboard = ({
           <AIVisionPanel
             laneOccupancy={junctionData?.lane_occupancy || {}}
             isActive={isEmergencyActive}
+            occupancyMode={junctionData?.occupancy_mode}
           />
 
           {/* SIGNAL INTERSECTION VISUAL */}

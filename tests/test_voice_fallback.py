@@ -81,7 +81,7 @@ class TestLocalTTSGeneration(unittest.TestCase):
         output_file = os.path.join(self.test_dir, "test.mp3")
 
         # Create a dummy MP3 file to simulate successful generation
-        with patch('backend.services.local_tts_service._get_tts_engine') as mock_get:
+        if mock_pyttsx3 is not None:
             mock_engine_obj = MagicMock()
 
             def save_to_file(text, filepath):
@@ -90,7 +90,7 @@ class TestLocalTTSGeneration(unittest.TestCase):
                     f.write(b'fake mp3 data')
 
             mock_engine_obj.save_to_file = save_to_file
-            mock_get.return_value = mock_engine_obj
+            mock_pyttsx3.init.return_value = mock_engine_obj
 
             result = generate_local_tts(
                 text="Test advisory",

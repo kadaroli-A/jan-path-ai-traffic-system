@@ -362,3 +362,20 @@ This project is developed for academic, educational, and research purposes.
 ## ⭐ Support
 
 If you found this project interesting, consider giving this repository a ⭐ on GitHub.
+
+### Repeatable portfolio demo
+
+The dashboard is an advisory simulation. It does not operate traffic signals.
+Set `JANPATH_YOLO_ENABLED=false` on the API server for synthetic counts; the
+dashboard labels these **SIMULATED**. Video mode uses bundled/locally supplied
+sample footage, not a live camera feed. If footage or a count is unavailable,
+the lane is not treated as empty. If no eligible lane has a count, the API
+returns no signal recommendation.
+
+To share a deployed dashboard, set `REACT_APP_API_BASE_URL` to the HTTPS URL
+of your deployed API **before** building the frontend. If unset, it defaults
+to `http://127.0.0.1:8000` for local use. Both the dashboard and voice requests
+use this setting. The build alone does not deploy either service.
+
+Smoke/regression tests (no live detector or TTS provider required):
+`python -m unittest discover -s tests -v`.

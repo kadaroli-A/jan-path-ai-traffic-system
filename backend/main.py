@@ -13,7 +13,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 from typing import List
-from backend.services.yolo_service import run_yolo_nth_frame
 from backend.services.incident_report import (
     finalize_report,
     get_report,
@@ -62,7 +61,7 @@ app.add_middleware(
 # CONFIG
 # =========================================================
 
-YOLO_ENABLED=True
+YOLO_ENABLED = os.getenv("JANPATH_YOLO_ENABLED", "true").lower() not in {"0", "false", "no"}
 debug_print("GLOBAL YOLO =", YOLO_ENABLED)
 
 CONGESTION_THRESHOLD = 7
@@ -105,11 +104,11 @@ AUDIO_DIR = os.path.join(BASE_DIR, "audio")
 def simulate_ambulance():
     while True:
 
-        if "AMB001" not in AMBULANCE_STORE:
+        with AMBULANCE_LOCK:
+            ambulance = AMBULANCE_STORE.get("AMB001")
+        if ambulance is None:
             time.sleep(5)
             continue
-
-        ambulance = AMBULANCE_STORE["AMB001"]
 
         debug_print("ROUTE =", ambulance.route)
         debug_print("ROUTE LENGTH =", len(ambulance.route))
@@ -192,31 +191,7 @@ def simulate_ambulance():
                 direction
             )
 
-            lane_occupancy = {}
-
-            for lane in target_junction["lanes"]:
-                lane_occupancy[lane["lane_id"]] = get_lane_occupancy(lane)
-
-            valid_lane_counts = {
-                lane["lane_id"]: lane_occupancy[lane["lane_id"]]
-                for lane in valid_lanes
-            }
-
-            if valid_lane_counts:
-                selected_lane = min(
-                    valid_lane_counts.items(),
-                    key=lambda x: (x[1], x[0])
-                )[0]
-            else:
-                selected_lane = default_direction_lane(valid_lanes)
-
-            urgency = "NORMAL"
-
-            if valid_lane_counts and all(
-                x >= CONGESTION_THRESHOLD
-                for x in valid_lane_counts.values()
-            ):
-                urgency = "HIGH"
+            _, selected_lane, urgency = evaluate_lanes(target_junction["lanes"], valid_lanes)
 
             record_junction_activation(
                 ambulance.ambulance_id,
@@ -258,15 +233,15 @@ def root():
 
 @app.post("/ambulance/update")
 def update_ambulance(state: AmbulanceState):
-    if not state.emergency_mode:
-        return {"status": "ignored — emergency mode OFF"}
-
-    # Initialize report only once per emergency
-    if get_report(state.ambulance_id) is None:
-        initialize_report(state.ambulance_id)
-
-    # Store ambulance state atomically
     with AMBULANCE_LOCK:
+        if not state.emergency_mode:
+            previous = AMBULANCE_STORE.pop(state.ambulance_id, None)
+            if previous is not None:
+                finalize_report(state.ambulance_id)
+            return {"status": "standby", "ambulance_id": state.ambulance_id}
+
+        if state.ambulance_id not in AMBULANCE_STORE:
+            initialize_report(state.ambulance_id)
         AMBULANCE_STORE[state.ambulance_id] = state
 
     debug_print("UPDATED ROUTE:", state.route)
@@ -347,6 +322,8 @@ def get_lane_occupancy(lane):
     debug_print("BEFORE YOLO")
 
     if YOLO_ENABLED:
+        # Keep the simulated demo and API boot independent of detector dependencies.
+        from backend.services.yolo_service import run_yolo_nth_frame
 
         count = run_yolo_nth_frame(
             lane["video"],
@@ -369,15 +346,31 @@ def get_lane_occupancy(lane):
     debug_print("FINAL DIRECTION:", direction)
 
 # =========================================================
-# DEFAULT LANE
+# OCCUPANCY EVALUATION
 # =========================================================
 
-def default_direction_lane(valid_lanes):
+def evaluate_lanes(all_lanes, valid_lanes):
+    occupancy = {}
+    for lane in all_lanes:
+        lane_id = lane["lane_id"]
+        try:
+            count = get_lane_occupancy(lane)
+            # Distinguish an observed zero from absent or invalid data.
+            occupancy[lane_id] = count if type(count) is int and count >= 0 else None
+        except Exception:
+            logger.warning("Occupancy unavailable for %s", lane_id, exc_info=True)
+            occupancy[lane_id] = None
 
-    if not valid_lanes:
-        return None
+    observations = {
+        lane["lane_id"]: occupancy[lane["lane_id"]]
+        for lane in valid_lanes
+        if occupancy[lane["lane_id"]] is not None
+    }
+    selected = min(observations, key=lambda lane_id: (observations[lane_id], lane_id)) if observations else None
+    all_known = bool(valid_lanes) and len(observations) == len(valid_lanes)
+    high = all_known and all(count >= CONGESTION_THRESHOLD for count in observations.values())
+    return occupancy, selected, "HIGH" if high else "NORMAL"
 
-    return valid_lanes[0]["lane_id"]
 
 # =========================================================
 # SIGNAL ACTION
@@ -711,6 +704,9 @@ def get_priority_junction(ambulance):
         f"{round(distance, 3)} km"
     )
 
+    if ambulance.speed_kmph <= 0:
+        return {"status": "standby", "junction": None}
+
     if distance < 0.02:
         if len(route_ids) == 1:
             distance = 0.02
@@ -729,9 +725,10 @@ def get_priority_junction(ambulance):
     if len(route_ids) > 1:
         next_junction_id = route_ids[1]
         next_junction = next(
-            j for j in JUNCTIONS
-            if j["junction_id"] == next_junction_id
+            (j for j in JUNCTIONS if j["junction_id"] == next_junction_id), None
         )
+        if next_junction is None:
+            return {"status": "no_route", "junction": None}
 
         direction = get_route_direction(
             junction,
@@ -752,37 +749,7 @@ def get_priority_junction(ambulance):
         direction,
     )
 
-    lane_occupancy = {}
-    for lane in all_lanes:
-        try:
-            lane_occupancy[lane["lane_id"]] = get_lane_occupancy(lane)
-        except Exception as e:
-            logger.warning("YOLO ERROR = %s", e)
-            lane_occupancy[lane["lane_id"]] = 0
-
-    valid_lane_counts = {
-        lane["lane_id"]: lane_occupancy[lane["lane_id"]]
-        for lane in valid_lanes
-    }
-
-    if valid_lane_counts:
-        selected_lane = min(
-            valid_lane_counts.items(),
-            key=lambda x: (x[1], x[0]),
-        )[0]
-    else:
-        selected_lane = default_direction_lane(valid_lanes)
-
-    urgency = "NORMAL"
-    debug_print("LANE COUNTS =", valid_lane_counts)
-    debug_print("LANE OCCUPANCY =", lane_occupancy)
-    debug_print("VALID LANE COUNTS =", valid_lane_counts)
-
-    if valid_lane_counts and all(
-        o is not None and o >= CONGESTION_THRESHOLD
-        for o in valid_lane_counts.values()
-    ):
-        urgency = "HIGH"
+    lane_occupancy, selected_lane, urgency = evaluate_lanes(all_lanes, valid_lanes)
 
     signal_action = decide_signal_action(
         selected_lane,
@@ -811,6 +778,7 @@ def get_priority_junction(ambulance):
         "direction": direction,
         "valid_lanes": valid_lanes,
         "lane_occupancy": lane_occupancy,
+        "occupancy_mode": "video" if YOLO_ENABLED else "simulated",
         "selected_lane": selected_lane,
         "urgency": urgency,
         "signal_action": signal_action,
@@ -828,7 +796,7 @@ def priority_junction(ambulance_id: str):
     # Copy ambulance state under lock to avoid race with simulator popping route
     with AMBULANCE_LOCK:
         if ambulance_id not in AMBULANCE_STORE:
-            return {"error": "ambulance not found"}
+            return {"status": "standby", "junction": None}
 
         stored = AMBULANCE_STORE[ambulance_id]
         class _AmbCopy:
@@ -854,10 +822,17 @@ def priority_junction(ambulance_id: str):
     debug_print(result)
     debug_print("==============")
 
-    if not result:
+    if result and result.get("status") == "standby":
+        return result
+
+    if not result or result.get("status"):
         return {
             "status": "no junction found"
         }
+
+    with AMBULANCE_LOCK:
+        if AMBULANCE_STORE.get(ambulance_id) is not stored:
+            return {"status": "standby", "junction": None}
 
     tts_status = maybe_generate_tts(result.get("advisory"), background=True)
     if tts_status in {"same", "cached"}:
@@ -921,9 +896,7 @@ def get_advisory_hindi_audio():
 # START SIMULATOR
 # =========================================================
 
-print("Server started")
-
-threading.Thread(
-    target=simulate_ambulance,
-    daemon=True
-).start()
+@app.on_event("startup")
+def start_simulator():
+    if os.getenv("JANPATH_SIMULATOR_ENABLED", "true").lower() not in {"0", "false", "no"}:
+        threading.Thread(target=simulate_ambulance, daemon=True).start()

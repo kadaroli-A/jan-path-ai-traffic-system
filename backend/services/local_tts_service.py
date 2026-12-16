@@ -61,14 +61,3 @@ def generate_local_tts(
                 del engine
         except Exception:
             pass
-
-engine = pyttsx3.init()
-
-voices = engine.getProperty("voices")
-
-for i, voice in enumerate(voices):
-    print("=" * 40)
-    print(i)
-    print("ID:", voice.id)
-    print("Name:", voice.name)
-    print("Languages:", getattr(voice, "languages", "N/A"))

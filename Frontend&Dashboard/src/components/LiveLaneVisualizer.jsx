@@ -4,9 +4,11 @@ const LiveLaneVisualizer = ({
   laneOccupancy,
   selectedLane,
   urgency,
-  direction
+  direction,
+  occupancyMode,
+  eligibleLaneIds = [],
 }) => {
-  if (!laneOccupancy) {
+  if (!laneOccupancy || Object.keys(laneOccupancy).length === 0) {
     return (
       <div className="lane-matrix">
         <div className="matrix-header">
@@ -24,7 +26,7 @@ const LiveLaneVisualizer = ({
 
   // Find optimal lane (least congested, not selected)
   const optimalLaneId = lanes
-    .filter(([laneId]) => laneId !== selectedLane)
+    .filter(([laneId, count]) => laneId !== selectedLane && eligibleLaneIds.includes(laneId) && Number.isFinite(count))
     .sort(([, countA], [, countB]) => countA - countB)[0]?.[0];
 
   return (
@@ -33,7 +35,7 @@ const LiveLaneVisualizer = ({
         <span className="matrix-title">🚗 TRAFFIC LANE MATRIX</span>
         <span className="matrix-status online">
           <span className="status-dot active"></span>
-          LIVE
+          {occupancyMode === "simulated" ? "SIMULATED" : occupancyMode === "video" ? "VIDEO SAMPLE" : "SOURCE UNAVAILABLE"}
         </span>
       </div>
       
@@ -41,7 +43,8 @@ const LiveLaneVisualizer = ({
         {lanes.map(([laneId, count]) => {
           const isSelected = laneId === selectedLane;
           const isOptimal = laneId === optimalLaneId;
-          const occupancyPercent = Math.min((count / maxCount) * 100, 100);
+          const known = Number.isFinite(count);
+          const occupancyPercent = known ? Math.min((count / maxCount) * 100, 100) : 0;
           
           let status = '';
           let statusLabel = '';
@@ -55,6 +58,10 @@ const LiveLaneVisualizer = ({
             status = 'priority';
             statusLabel = 'PRIORITY';
             statusIcon = '⚡';
+          } else if (!known) {
+            status = 'unknown';
+            statusLabel = 'NO COUNT';
+            statusIcon = '—';
           } else if (count >= 7) {
             status = 'congested';
             statusLabel = 'CONGESTED';
@@ -86,7 +93,7 @@ const LiveLaneVisualizer = ({
 
               {/* Vehicle Count - Large and Prominent */}
               <div className="matrix-lane-count-section">
-                <div className="matrix-lane-count-large">{count}</div>
+                <div className="matrix-lane-count-large">{known ? count : "—"}</div>
                 <div className="matrix-lane-count-label">
                   {count === 1 ? 'vehicle' : 'vehicles'}
                 </div>
@@ -96,7 +103,7 @@ const LiveLaneVisualizer = ({
               <div className="matrix-bar-container">
                 <div className="matrix-bar-label">
                   <span>Occupancy</span>
-                  <span className="matrix-bar-percent">{Math.round(occupancyPercent)}%</span>
+                  <span className="matrix-bar-percent">{known ? `${Math.round(occupancyPercent)}%` : "Unavailable"}</span>
                 </div>
                 <div className="matrix-bar-bg">
                   {[...Array(10)].map((_, i) => (

@@ -55,6 +55,8 @@ export const useJanPath = () => {
       if (isMountedRef.current) {
         // Check if backend returns standby status
         if (
+          response.data?.status === 'standby' ||
+          response.data?.status === 'no_route' ||
           response.data?.status === 'no junction found' ||
           response.data?.status === 'no junction in ETA range'
         ) {
