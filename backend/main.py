@@ -25,6 +25,7 @@ from backend.services.incident_report import (
 from backend.services.tts_service import generate_multilingual_tts
 
 DEBUG = False
+TTS_ENABLED = os.getenv("JANPATH_TTS_ENABLED", "true").lower() not in {"0", "false", "no"}
 
 logging.basicConfig(
     level=logging.INFO,
@@ -237,10 +238,11 @@ def update_ambulance(state: AmbulanceState):
         if not state.emergency_mode:
             previous = AMBULANCE_STORE.pop(state.ambulance_id, None)
             if previous is not None:
-                finalize_report(state.ambulance_id)
+                finalize_report(state.ambulance_id, reason="stopped")
             return {"status": "standby", "ambulance_id": state.ambulance_id}
 
-        if state.ambulance_id not in AMBULANCE_STORE:
+        previous = AMBULANCE_STORE.get(state.ambulance_id)
+        if previous is None or not previous.route:
             initialize_report(state.ambulance_id)
         AMBULANCE_STORE[state.ambulance_id] = state
 
@@ -833,6 +835,10 @@ def priority_junction(ambulance_id: str):
     with AMBULANCE_LOCK:
         if AMBULANCE_STORE.get(ambulance_id) is not stored:
             return {"status": "standby", "junction": None}
+
+    result["voice_enabled"] = TTS_ENABLED
+    if not TTS_ENABLED:
+        return result
 
     tts_status = maybe_generate_tts(result.get("advisory"), background=True)
     if tts_status in {"same", "cached"}:

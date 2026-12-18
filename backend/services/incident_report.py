@@ -104,7 +104,7 @@ def record_high_urgency(
 # FINALIZE REPORT
 # =========================================================
 
-def finalize_report(ambulance_id):
+def finalize_report(ambulance_id, reason="completed"):
 
     if ambulance_id not in incident_reports:
         return
@@ -114,10 +114,11 @@ def finalize_report(ambulance_id):
     duration = round(time.time() - report["start_time"])
 
     report["total_run_duration_sec"] = duration
+    report["end_reason"] = reason
 
     report["summary"] = (
-        f"Emergency route cleared through "
-        f"{report['junctions_activated']} junctions "
+        ("Emergency simulation stopped after " if reason == "stopped" else "Emergency simulation cleared ")
+        + f"{report['junctions_activated']} junctions "
         f"in {duration} seconds."
     )
 

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { speakSequential, cancelSpeech, getIsSpeaking, getCurrentLanguage, resetSpeechHistory, isAutoplayBlocked, enableAudioAfterInteraction } from '../utils/speak';
 
-const AdvisoryPanel = ({ advisory, urgency }) => {
+const AdvisoryPanel = ({ advisory, urgency, voiceEnabled = true }) => {
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [currentLang, setCurrentLang] = useState('');
@@ -12,7 +12,7 @@ const AdvisoryPanel = ({ advisory, urgency }) => {
 
   // Auto-speak on HIGH urgency when advisory changes
   useEffect(() => {
-    if (!advisory || isMuted) {
+    if (!voiceEnabled || !advisory || isMuted) {
       return;
     }
 
@@ -33,7 +33,7 @@ const AdvisoryPanel = ({ advisory, urgency }) => {
     }
 
     prevUrgencyRef.current = urgency;
-  }, [advisory, urgency, isMuted]);
+  }, [advisory, urgency, isMuted, voiceEnabled]);
 
   // Monitor speaking state and autoplay block
   useEffect(() => {
@@ -117,7 +117,7 @@ const AdvisoryPanel = ({ advisory, urgency }) => {
       </div>
 
       {/* Autoplay Warning */}
-      {showAutoplayWarning && (
+      {voiceEnabled && showAutoplayWarning && (
         <div 
           onClick={handleEnableAudio}
           className="mb-3 bg-alert-amber/15 border border-alert-amber/40 rounded-lg px-4 py-3 cursor-pointer hover:bg-alert-amber/25 transition-all duration-200 shadow-lg"
@@ -134,6 +134,7 @@ const AdvisoryPanel = ({ advisory, urgency }) => {
       {/* Mute/Unmute Control */}
       <div className="flex gap-2 mb-3">
         <button
+          disabled={!voiceEnabled}
           onClick={handleToggleMute}
           className={`flex-1 rounded-lg px-4 py-2 text-[11px] font-bold transition-all duration-200 ${
             isMuted 
@@ -142,7 +143,7 @@ const AdvisoryPanel = ({ advisory, urgency }) => {
           }`}
           title={isMuted ? 'Unmute automatic voice announcements' : 'Mute automatic voice announcements'}
         >
-          {isMuted ? '🔇 VOICE MUTED' : '🔊 VOICE ACTIVE'}
+          {!voiceEnabled ? 'TEXT-ONLY ADVISORY' : isMuted ? 'VOICE MUTED' : 'VOICE ACTIVE'}
         </button>
       </div>
       

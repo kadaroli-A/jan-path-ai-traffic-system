@@ -1,11 +1,40 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 
-export default function MissionComplete({ travelTime, onDismiss }) {
+const MissionComplete = ({ travelTime, onDismiss }) => {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      onDismiss();
+    }, 5000);
+
+    return () => clearTimeout(timer);
+  }, [onDismiss]);
+
   return (
-    <aside className="ops-card rounded-lg p-4" role="status" aria-label="Simulation complete">
-      <h2 className="font-bold">Simulation complete</h2>
-      {Number.isFinite(travelTime) && <p>Elapsed time: {travelTime} seconds</p>}
-      <button type="button" onClick={onDismiss}>Dismiss</button>
-    </aside>
+    <div className="mission-complete-overlay">
+      <div className="mission-complete-card">
+        <div className="mission-icon">✅</div>
+        <h2 className="mission-title">MISSION COMPLETED</h2>
+        <div className="mission-divider"></div>
+        <div className="mission-stats">
+          <div className="mission-stat">
+            <span className="stat-label">Travel Time</span>
+            <span className="stat-value">{travelTime}s</span>
+          </div>
+          <div className="mission-stat">
+            <span className="stat-label">Traffic Signals</span>
+            <span className="stat-value success">✅ RESTORED</span>
+          </div>
+          <div className="mission-stat">
+            <span className="stat-label">Emergency Status</span>
+            <span className="stat-value success">✅ RESOLVED</span>
+          </div>
+        </div>
+        <div className="mission-auto-dismiss">
+          Auto-dismissing in 5 seconds...
+        </div>
+      </div>
+    </div>
   );
-}
+};
+
+export default MissionComplete;

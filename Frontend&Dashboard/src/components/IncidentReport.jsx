@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { API_BASE_URL } from '../constants/config';
+import { API_BASE_URL, AMBULANCE_ID } from '../constants/config';
 
 // Animated counter hook
 const useAnimatedCounter = (targetValue, duration = 1000) => {
@@ -49,42 +49,45 @@ const useAnimatedCounter = (targetValue, duration = 1000) => {
 const IncidentReport = ({ isEmergencyActive }) => {
   const [reportData, setReportData] = useState(null);
   const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
 
   useEffect(() => {
-    // Clear report data when emergency ends (standby mode)
-    if (!isEmergencyActive) {
-      setReportData(null);
-      setError(false);
-      setLastUpdated(null);
-      return; // Stop polling during standby
-    }
-
-    const fetchIncidentReport = async () => {
+    let stopped = false;
+    let timer;
+    let request;
+    const refreshReport = async () => {
+      request = new AbortController();
+      const timeout = setTimeout(() => request.abort(), 5000);
       try {
         const response = await fetch(
-  `${API_BASE_URL}/incident-report/AMB001`
-);
-        if (!response.ok) {
-          throw new Error('API unavailable');
-        }
+          `${API_BASE_URL}/incident-report/${AMBULANCE_ID}`,
+          { signal: request.signal }
+        );
+        if (!response.ok) throw new Error('Report request failed');
         const data = await response.json();
-        setReportData(data);
-        setLastUpdated(new Date());
+        if (stopped) return;
         setError(false);
-      } catch (err) {
-        setError(true);
-        setReportData(null);
+        if (data.error || !data.ambulance_id) {
+          setPending(true);
+        } else {
+          setPending(false);
+          setReportData(data);
+          setLastUpdated(new Date());
+        }
+      } catch {
+        if (!stopped) setError(true);
+      } finally {
+        clearTimeout(timeout);
+        if (!stopped) timer = setTimeout(refreshReport, isEmergencyActive ? 2000 : 4000);
       }
     };
-
-    // Initial fetch (only during emergency)
-    fetchIncidentReport();
-
-    // Poll every 30 seconds (only during emergency)
-    const interval = setInterval(fetchIncidentReport, 30000);
-
-    return () => clearInterval(interval);
+    refreshReport();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      request?.abort();
+    };
   }, [isEmergencyActive]);
 
   // Animated counters for numeric values - MUST be called before any returns
@@ -110,7 +113,7 @@ const IncidentReport = ({ isEmergencyActive }) => {
   };
 
   // Error state
-  if (error) {
+  if (error && !reportData) {
     return (
       <div className="incident-report-container">
         <div className="incident-report-panel">
@@ -119,22 +122,6 @@ const IncidentReport = ({ isEmergencyActive }) => {
           </div>
           <div className="incident-report-error">
             ⚠ Incident report unavailable
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Standby state - show "No active emergency" instead of "Loading..."
-  if (!isEmergencyActive) {
-    return (
-      <div className="incident-report-container">
-        <div className="incident-report-panel">
-          <div className="incident-report-header">
-            <span className="incident-report-title">📋 INCIDENT REPORT</span>
-          </div>
-          <div className="incident-report-loading">
-            ⏸ No active emergency
           </div>
         </div>
       </div>
@@ -151,7 +138,7 @@ const IncidentReport = ({ isEmergencyActive }) => {
           </div>
           <div className="incident-report-loading">
             <div className="loading-spinner-small"></div>
-            Loading incident report...
+            {pending ? 'Waiting for mission data…' : 'Loading incident report...'}
           </div>
         </div>
       </div>
@@ -163,6 +150,7 @@ const IncidentReport = ({ isEmergencyActive }) => {
       <div className="incident-report-panel">
         <div className="incident-report-header">
           <span className="incident-report-title">📋 INCIDENT REPORT</span>
+          <span>{reportData.summary ? (reportData.end_reason === 'stopped' ? 'STOPPED' : 'COMPLETE') : 'IN PROGRESS'}{error ? ' · Last received report' : ''}</span>
           {lastUpdated && (
             <span className="incident-report-timestamp">
               Updated: {formatTimestamp(lastUpdated)}

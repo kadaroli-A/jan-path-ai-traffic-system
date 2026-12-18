@@ -18,6 +18,7 @@ load_dotenv()
 
 API_KEY = os.getenv("SARVAM_API_KEY")
 client = None
+_quota_blocked_key = None
 
 
 def _get_sarvam_client():
@@ -25,7 +26,7 @@ def _get_sarvam_client():
 
     load_dotenv(override=True)
     api_key = os.getenv("SARVAM_API_KEY")
-    if api_key is None or SarvamAI is None:
+    if not api_key or api_key == _quota_blocked_key or SarvamAI is None:
         client = None
         API_KEY = api_key
         return None
@@ -106,6 +107,8 @@ def generate_tamil_tts(
         str: Generated MP3 path or None if generation fails and no cache exists
     """
 
+    global _quota_blocked_key
+
     output_dir = os.path.dirname(output_file) or "."
     os.makedirs(output_dir, exist_ok=True)
 
@@ -154,7 +157,10 @@ def generate_tamil_tts(
             err_text = str(e)
             
             # Log Sarvam failure
-            if "402" in err_text or "429" in err_text:
+            if getattr(e, "status_code", None) == 402 or "402" in err_text or "insufficient_quota" in err_text.lower():
+                _quota_blocked_key = API_KEY
+                logger.warning("Sarvam credits unavailable; skipping cloud voice for this key until restart")
+            elif "429" in err_text:
                 logger.warning("Sarvam API Rate Limited/Quota: %s", err_text)
             else:
                 logger.warning("Sarvam TTS failed (%s): %s", language_name, err_text)
