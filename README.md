@@ -2,7 +2,9 @@
 
 ## AI-Assisted Emergency Vehicle Traffic Intelligence System
 
-> **An AI-powered traffic intelligence platform that predicts ambulance arrival, analyzes lane occupancy using YOLOv8, prioritizes traffic signals, generates multilingual voice advisories, and creates post-incident reports to improve emergency response efficiency.**
+> **JAN-PATH is a FastAPI and React prototype that recommends one direction-compatible lane for a simulated ambulance. It does not control real traffic signals.**
+>
+> The portfolio demo uses sample ambulance data and labeled simulated lane counts. Optional YOLO analysis uses sample footage, not a live camera feed.
 
 ---
 
@@ -12,23 +14,23 @@ Emergency vehicles often lose valuable time due to traffic congestion, delayed s
 
 Conventional traffic systems react only after an ambulance reaches an intersection, resulting in unnecessary delays that can directly impact emergency response.
 
-**JAN-PATH** solves this problem by predicting the ambulance route in advance, preparing the road before arrival, intelligently selecting the safest lane, prioritizing traffic signals, and guiding road users through multilingual AI-generated voice advisories.
+**JAN-PATH** explores how earlier lane-priority recommendations could help: it uses a simulated ambulance’s route and ETA to recommend one lane and display an advisory on the dashboard.
 
 ---
 
 ## 💡 Solution Overview
 
-JAN-PATH continuously monitors an emergency vehicle and performs real-time intelligent traffic decisions.
+JAN-PATH processes updates from an ambulance simulator and displays its decision on the dashboard.
 
 The system:
 
 - Predicts ambulance ETA
-- Activates only the required junctions
-- Detects lane congestion using YOLOv8
+- Selects the upcoming junction for the recommendation
+- Uses labeled synthetic counts in the demo, with optional YOLOv8 analysis of sample footage
 - Filters valid lanes based on travel direction
-- Selects the least congested lane
+- Selects the least congested compatible lane with a known count
 - Provides multilingual voice advisories
-- Gives traffic signal priority
+- Displays a signal-priority recommendation without actuating a signal
 - Generates an automatic incident report after completion
 
 ---
@@ -37,11 +39,11 @@ The system:
 
 - 🚑 Live Ambulance Route Simulation
 - ⏱️ Real-Time ETA Prediction
-- 🚦 Intelligent Junction Activation
+- 🚦 Route-Aware Junction Selection
 - ↔️ Direction-Aware Lane Filtering
 - 🤖 YOLOv8 Vehicle Detection
 - 🛣️ AI-Based Lane Selection
-- 🚥 Intelligent Signal Priority
+- 🚥 Simulated Signal Priority Advisory
 - 🔊 Multilingual Voice Advisory
 - 📊 Automatic Incident Report Generation
 - 🌐 Live Interactive Dashboard
@@ -100,15 +102,15 @@ B -. Future Integration .-> W[Smart City Infrastructure]
 
 2. The FastAPI backend calculates the Estimated Time of Arrival (ETA) for upcoming junctions.
 
-3. When the ETA reaches the configured threshold, the Junction Decision Engine activates the required intersection.
+3. When the ETA reaches the configured threshold, the Junction Decision Engine selects the upcoming intersection for the advisory.
 
 4. The Direction Filter identifies only the lanes that support the ambulance's intended movement.
 
-5. YOLOv8 analyzes traffic videos and estimates lane occupancy for each valid lane.
+5. The portfolio demo uses labeled simulated lane counts. Optional YOLOv8 analysis can estimate counts from sample traffic videos.
 
-6. The Lane Selection Engine selects the least congested direction-compatible lane.
+6. The Lane Selection Engine selects the least congested direction-compatible lane with a known count. If every compatible count is unavailable, it makes no recommendation.
 
-7. The Signal Priority Logic grants **FORCE GREEN** priority to the selected lane.
+7. The dashboard shows the selected lane’s simulated priority. It does not send a command to a traffic signal.
 
 8. Sarvam AI generates multilingual emergency announcements with automatic local TTS and cached MP3 fallback.
 
