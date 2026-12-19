@@ -11,6 +11,18 @@ JAN-PATH is a React and FastAPI prototype. It uses a sample ambulance route, ETA
 3. It recommends the least congested compatible lane **with a known vehicle count**. A quiet lane going the wrong way is still rejected. If no compatible lane has a known count, it makes no recommendation: **unknown is not zero**.
 4. The dashboard shows the recommendation and a text advisory, then displays an incident report when the simulation ends. Turning emergency mode off clears the active recommendation.
 
+## Demo screenshots
+
+Captured from the local text-only simulation.
+
+**Direction comes first.** L1 has zero vehicles, but it does not support the simulated ambulance's right turn. JAN-PATH recommends L3 instead.
+
+![Simulated lane decision: L3 is selected for the right turn even though L1 has zero vehicles](screenshots/simulated-lane-decision.jpg)
+
+**Completed incident report.** All figures are from a simulated run, not measurements from real traffic.
+
+![Completed incident report for the simulated ambulance route](screenshots/simulation-incident-report.jpg)
+
 ## Run the local text demo
 
 Clone this repository and open two terminals. This demo does **not** require a Sarvam key, a webcam, or sample videos. The map uses OpenStreetMap tiles, so the base map needs an internet connection.
