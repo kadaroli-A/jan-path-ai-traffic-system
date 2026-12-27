@@ -31,3 +31,7 @@ Base: GitHub main 459d3104b11a643866720d27f8cf8cd78a2a4407.
 5. Follow the checklist: J2/L3 (L1=0 excluded), J3/L3 high urgency, completed report with 2 traversed and no measured time savings. Verify a disconnect clears the last lane, then retry; verify mobile layout and offline map fallback.
 
 The delivered ZIP contains the prebuilt /api React assets. Use README.md to develop or rebuild.
+
+## Offline voice verification - 27 December 2026
+- Optional checksum-verified eSpeak NG 1.52.0 was extracted locally (not bundled). Actual API returned non-silent WAV for Tamil, English and Hindi, and all three completed playback in the real laptop browser. Stop voice and Stop simulation cleared audio and advisory; the original separate dashboard also completed Tamil playback. No paid API was used.
+- 34 Python tests and 7 frontend tests passed; the production build compiled. The earlier cloud voice remains optional and unverified.

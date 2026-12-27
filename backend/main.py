@@ -9,7 +9,7 @@ from datetime import datetime
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field, field_validator
 from typing import List
 from backend.services.incident_report import (
@@ -22,6 +22,7 @@ from backend.services.incident_report import (
     reset_report,
 )
 from backend.services.tts_service import generate_multilingual_tts
+from backend.services import offline_voice
 
 DEBUG = False
 TTS_ENABLED = os.getenv("JANPATH_TTS_ENABLED", "false").lower() not in {"0", "false", "no"}
@@ -777,6 +778,7 @@ def priority_junction(ambulance_id: str):
         LAST_RECOMMENDATIONS[ambulance_id] = result.copy()
 
     result["voice_enabled"] = TTS_ENABLED
+    result["offline_voice_enabled"] = offline_voice.available() and not TTS_ENABLED
     if not TTS_ENABLED:
         return result
 
@@ -807,6 +809,33 @@ def incident_report(ambulance_id: str):
         }
 
     return report
+
+
+@app.get("/offline-advisory/{ambulance_id}/{junction_id}/{language}")
+def offline_advisory(ambulance_id: str, junction_id: str, language: str):
+    if not offline_voice.available() or TTS_ENABLED:
+        raise HTTPException(status_code=503, detail="Offline voice unavailable")
+    if language not in offline_voice.LANGUAGES:
+        raise HTTPException(status_code=422, detail="Unsupported language")
+    with AMBULANCE_LOCK:
+        ambulance = AMBULANCE_STORE.get(ambulance_id)
+        last = LAST_RECOMMENDATIONS.get(ambulance_id)
+        if (not ambulance or not ambulance.route or ambulance.route[0] != junction_id
+                or not last or last.get("junction_id") != junction_id):
+            raise HTTPException(status_code=409, detail="Advisory no longer active")
+        text = (last.get("advisory") or {}).get(language)
+    if not text:
+        raise HTTPException(status_code=404, detail="No advisory text")
+    try:
+        wav = offline_voice.render_wav(language, text)
+    except Exception:
+        logger.warning("Offline speech unavailable", exc_info=True)
+        raise HTTPException(status_code=503, detail="Offline speech unavailable; use text")
+    with AMBULANCE_LOCK:
+        current = AMBULANCE_STORE.get(ambulance_id)
+        if current is not ambulance or not current.route or current.route[0] != junction_id:
+            raise HTTPException(status_code=409, detail="Advisory no longer active")
+    return Response(wav, media_type="audio/wav", headers={"Cache-Control": "no-store"})
 
 
 def _serve_audio(filename):

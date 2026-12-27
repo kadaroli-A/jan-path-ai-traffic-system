@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
+import OfflineVoiceControls from './OfflineVoiceControls';
 import { speakSequential, cancelSpeech, getIsSpeaking, getCurrentLanguage, resetSpeechHistory, isAutoplayBlocked, enableAudioAfterInteraction } from '../utils/speak';
 
-const AdvisoryPanel = ({ advisory, urgency, voiceEnabled = true }) => {
+const AdvisoryPanel = ({ advisory, urgency, voiceEnabled = true, offlineVoiceEnabled = false, junctionId }) => {
   const [isMuted, setIsMuted] = useState(false);
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [currentLang, setCurrentLang] = useState('');
@@ -144,10 +145,11 @@ const AdvisoryPanel = ({ advisory, urgency, voiceEnabled = true }) => {
           }`}
           title={isMuted ? 'Unmute automatic voice announcements' : 'Mute automatic voice announcements'}
         >
-          {!voiceEnabled ? 'TEXT-ONLY ADVISORY' : isMuted ? 'VOICE MUTED' : 'VOICE ACTIVE'}
+          {!voiceEnabled ? (offlineVoiceEnabled ? 'OFFLINE VOICE AVAILABLE BELOW' : 'TEXT-ONLY ADVISORY') : isMuted ? 'VOICE MUTED' : 'VOICE ACTIVE'}
         </button>
       </div>
       
+      <OfflineVoiceControls enabled={offlineVoiceEnabled && !voiceEnabled} junctionId={junctionId} />
       {/* Advisory Text Cards with Enhanced Voice Visualization */}
       <div className="flex flex-col gap-2">
         {advisoryEntries.map(({ lang, text, key }) => {

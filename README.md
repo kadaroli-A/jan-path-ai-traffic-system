@@ -67,6 +67,12 @@ Return to the repository root and run `python -m uvicorn backend.demo:app --host
 
 The direction heuristic is an illustrative route-segment rule (including an assumed right turn at the destination), not real road-navigation geometry. The fixed J2 counts are L1=0, L2=6, L3=4; J3 counts are L1=2, L2=3, L3=8. Both select L3 for the demo right-turn route, with J3 high urgency. A report records the actual last returned recommendation for each visited junction; no recommendation is recorded when no valid observation was returned.
 
+## Optional free offline voice
+
+The default remains text-only, with no paid API or camera. To enable on-demand synthetic Tamil, English and Hindi speech, install or extract [eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) from its official release and set `JANPATH_OFFLINE_TTS_EXECUTABLE` to the full path of `espeak-ng` (on Windows, `espeak-ng.exe`) before launching the backend. Keep `JANPATH_TTS_ENABLED=false` and `JANPATH_YOLO_ENABLED=false`. The engine is an external dependency and is not bundled in this repository.
+
+In an active simulation, select **Speak Tamil**, **Speak English**, or **Speak Hindi**. The server synthesizes its current advisory to WAV locally, not arbitrary user text. The player stops stale speech when the junction changes, the mission stops, or the connection is lost. Select **Stop voice** to cancel. If the engine is missing or unavailable, text remains accessible. The offline voice is synthetic, not the Sarvam cloud voice.
+
 ## Tests and deployment
 
 - Backend regression tests: `python -m unittest discover -s tests -v` from the repository root.
@@ -74,7 +80,7 @@ The direction heuristic is an illustrative route-segment rule (including an assu
 - Same-origin HTTP mission smoke: `python scripts/smoke_demo.py` from the root after the /api production build.
 - Frontend production build: `npm run build` from `Frontend&Dashboard`.
 - To point a hosted frontend at an API, set `REACT_APP_API_BASE_URL` to the deployed API's HTTPS URL **before** building. By default, the dashboard targets `http://127.0.0.1:8000`. Building the frontend does not deploy either service.
-- The supported portfolio demo is the local text flow, with TTS and YOLO defaulting to off. The optional modes are not part of the verified demo. Live cloud voice and public hosting are not verified. Optional YOLOv8 mode uses separately supplied sample footage, not a live camera feed.
+- The supported portfolio demo is the local simulation, with cloud TTS and YOLO defaulting to off. The optional eSpeak NG offline voice was verified on Windows. Live cloud voice and public hosting are not verified. Optional YOLOv8 mode uses separately supplied sample footage, not a live camera feed.
 
 ## Main API endpoints
 

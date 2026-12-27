@@ -340,6 +340,8 @@ const Dashboard = ({
 
           <AdvisoryPanel 
             voiceEnabled={junctionData?.voice_enabled === true}
+            offlineVoiceEnabled={junctionData?.offline_voice_enabled === true}
+            junctionId={junctionData?.junction_id}
             advisory={junctionData?.advisory} 
             urgency={junctionData?.urgency}
           />
