@@ -48,12 +48,13 @@ const AdvisoryPanel = ({ advisory, urgency, voiceEnabled = true }) => {
 
   // Reset speech history when advisory becomes null
   useEffect(() => {
-    if (!advisory) {
+    if (!advisory || !voiceEnabled) {
+      cancelSpeech();
       resetSpeechHistory();
       prevAdvisoryRef.current = null;
       prevUrgencyRef.current = null;
     }
-  }, [advisory]);
+  }, [advisory, voiceEnabled]);
 
   const handleToggleMute = () => {
     if (!isMuted) {

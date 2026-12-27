@@ -40,7 +40,7 @@ const Dashboard = ({
   const isError =
     connectionStatus === 'error';
 
-  const isEmergencyActive = junctionData != null;
+  const isEmergencyActive = connectionStatus === 'connected' && junctionData != null;
 
   // =====================================================
   // LOADING SCREEN - ONLY ON INITIAL LOAD
@@ -122,14 +122,14 @@ const Dashboard = ({
               </div>
             )}
 
-            {/* EMERGENCY ETA - ONLY SHOW DURING EMERGENCY */}
+            {/* MODELLED ETA - ONLY SHOW DURING EMERGENCY */}
             {isEmergencyActive && (
               <div className="sidebar-section eta-section">
-                <div className="sidebar-label">EMERGENCY ETA</div>
+                <div className="sidebar-label">MODELLED ETA</div>
                 <div className={`sidebar-eta-digital ${etaClass}`}>
                   {formatETADigital(eta)}
                 </div>
-                <div className="sidebar-eta-label">MIN : SEC</div>
+                <div className="sidebar-eta-label">MIN : SEC · 20× DEMO</div>
                 <div className="sidebar-status">
                   {junctionData?.urgency === 'HIGH' ? '🔴 CRITICAL' : '🟢 ACTIVE'}
                 </div>
@@ -152,7 +152,7 @@ const Dashboard = ({
             {/* SELECTED SIGNAL */}
             {junctionData?.signal_action && (
               <div className="sidebar-section signal-section">
-                <div className="sidebar-label">SIGNAL ACTION</div>
+                <div className="sidebar-label">SIMULATED ACTION</div>
                 <div className="sidebar-signal">
                   {junctionData.signal_action.replace(/_/g, ' ')}
                 </div>
@@ -245,26 +245,22 @@ const Dashboard = ({
 <div className="reason-item">
   <span className="reason-icon">✓</span>
   <span className="reason-text">
-    Valid lane: {
-      junctionData?.valid_lanes?.[0]?.lane_id ||
-      junctionData?.valid_lanes?.[0]?.lane ||
-      "L2"
-    }
+    Compatible lanes: {junctionData?.valid_lanes?.map(lane => lane.lane_id).join(", ") || "None"}
   </span>
 </div>
 
 <div className="reason-item">
   <span className="reason-icon">✓</span>
   <span className="reason-text">
-    Other lanes excluded because they do not support {
-  junctionData?.direction || 'STRAIGHT'
+    Incompatible lanes excluded for {
+  junctionData?.direction || 'unknown'
 } movement
   </span>
 </div>
                   <div className="reason-item">
                     <span className="reason-icon">✓</span>
                     <span className="reason-text">
-                      ETA to junction: {formatETA(junctionData.eta)}
+                      Modelled ETA to junction: {formatETA(junctionData.eta)}
                     </span>
                   </div>
                   {junctionData?.signal_action && (
@@ -312,7 +308,7 @@ const Dashboard = ({
   }
 
   direction={
-    junctionData?.direction || 'STRAIGHT'
+    junctionData?.direction || 'unknown'
   }
 />
 
@@ -343,7 +339,7 @@ const Dashboard = ({
           {/* ADVISORY PANEL - 3 LANGUAGES WITH VOICE */}
 
           <AdvisoryPanel 
-            voiceEnabled={junctionData?.voice_enabled !== false}
+            voiceEnabled={junctionData?.voice_enabled === true}
             advisory={junctionData?.advisory} 
             urgency={junctionData?.urgency}
           />

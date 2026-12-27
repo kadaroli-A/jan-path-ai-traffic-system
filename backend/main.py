@@ -4,14 +4,13 @@ import math
 import os
 import threading
 import time
-import random
 import hashlib
 from datetime import datetime
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, field_validator
 from typing import List
 from backend.services.incident_report import (
     finalize_report,
@@ -25,7 +24,7 @@ from backend.services.incident_report import (
 from backend.services.tts_service import generate_multilingual_tts
 
 DEBUG = False
-TTS_ENABLED = os.getenv("JANPATH_TTS_ENABLED", "true").lower() not in {"0", "false", "no"}
+TTS_ENABLED = os.getenv("JANPATH_TTS_ENABLED", "false").lower() not in {"0", "false", "no"}
 
 logging.basicConfig(
     level=logging.INFO,
@@ -62,7 +61,7 @@ app.add_middleware(
 # CONFIG
 # =========================================================
 
-YOLO_ENABLED = os.getenv("JANPATH_YOLO_ENABLED", "true").lower() not in {"0", "false", "no"}
+YOLO_ENABLED = os.getenv("JANPATH_YOLO_ENABLED", "false").lower() not in {"0", "false", "no"}
 debug_print("GLOBAL YOLO =", YOLO_ENABLED)
 
 CONGESTION_THRESHOLD = 7
@@ -82,18 +81,30 @@ with open(DATA_PATH, "r") as f:
 # =========================================================
 
 class AmbulanceState(BaseModel):
-    ambulance_id: str
+    ambulance_id: str = Field(min_length=1, max_length=64)
     emergency_mode: bool
-    latitude: float
-    longitude: float
-    speed_kmph: float
-    route: List[str]
+    latitude: float = Field(ge=-90, le=90, allow_inf_nan=False)
+    longitude: float = Field(ge=-180, le=180, allow_inf_nan=False)
+    speed_kmph: float = Field(ge=0, le=200, allow_inf_nan=False)
+    route: List[str] = Field(max_length=50)
+
+    @field_validator("route")
+    @classmethod
+    def known_junctions(cls, route):
+        known = {j["junction_id"] for j in JUNCTIONS}
+        if any(j not in known for j in route):
+            raise ValueError("Route contains an unknown junction")
+        if len(route) != len(set(route)):
+            raise ValueError("Demo route must not repeat junctions")
+        return route
 
 # =========================================================
 # MEMORY STORE
 # =========================================================
 
 AMBULANCE_STORE = {}
+LAST_RECOMMENDATIONS = {}
+SIMULATION_SPEEDUP = 20
 AMBULANCE_LOCK = threading.Lock()
 ADVISORY_LOCK = threading.Lock()
 LAST_ADVISORY_HASH = None
@@ -102,123 +113,44 @@ GENERATION_LOCKS_LOCK = threading.Lock()
 
 AUDIO_DIR = os.path.join(BASE_DIR, "audio")
 
+def simulation_step(seconds=1):
+    """Advance synthetic positions; never operate a vehicle or a signal."""
+    with AMBULANCE_LOCK:
+        for ambulance_id, ambulance in list(AMBULANCE_STORE.items()):
+            if not ambulance.route or ambulance.speed_kmph <= 0:
+                continue
+            target = next(j for j in JUNCTIONS if j["junction_id"] == ambulance.route[0])
+            distance = get_distance_km(ambulance.latitude, ambulance.longitude,
+                                       target["latitude"], target["longitude"])
+            step_km = ambulance.speed_kmph / 3600 * SIMULATION_SPEEDUP * seconds
+            if distance > max(step_km, 0.02):
+                fraction = step_km / distance
+                ambulance.latitude += (target["latitude"] - ambulance.latitude) * fraction
+                ambulance.longitude += (target["longitude"] - ambulance.longitude) * fraction
+                continue
+            ambulance.latitude, ambulance.longitude = target["latitude"], target["longitude"]
+            reached = ambulance.route.pop(0)
+            decision = LAST_RECOMMENDATIONS.pop(ambulance_id, None)
+            # Reports record the decision actually returned to a dashboard,
+            # not a new random lane count generated after arrival.
+            if decision is None or decision["junction_id"] != reached:
+                decision = {}
+            record_junction_activation(ambulance_id, reached, decision.get("eta"))
+            record_lane_selection(ambulance_id, decision.get("selected_lane"))
+            if decision.get("urgency") == "HIGH":
+                record_high_urgency(ambulance_id, reached)
+            if not ambulance.route:
+                finalize_report(ambulance_id)
+
+
 def simulate_ambulance():
     while True:
-
-        with AMBULANCE_LOCK:
-            ambulance = AMBULANCE_STORE.get("AMB001")
-        if ambulance is None:
-            time.sleep(5)
-            continue
-
-        debug_print("ROUTE =", ambulance.route)
-        debug_print("ROUTE LENGTH =", len(ambulance.route))
-
-        # Journey completed
-        if len(ambulance.route) == 0:
-            time.sleep(5)
-            continue
-
-        # Current target is ALWAYS the first junction
-        target_junction = next(
-            j for j in JUNCTIONS
-            if j["junction_id"] == ambulance.route[0]
-        )
-
-        # Move towards current target
-        ambulance.latitude += (
-            target_junction["latitude"] - ambulance.latitude
-        ) * 0.05
-
-        ambulance.longitude += (
-            target_junction["longitude"] - ambulance.longitude
-        ) * 0.05
-
-        debug_print(
-            "SIM POS:",
-            ambulance.latitude,
-            ambulance.longitude
-        )
-
-        distance = get_distance_km(
-            ambulance.latitude,
-            ambulance.longitude,
-            target_junction["latitude"],
-            target_junction["longitude"]
-        )
-
-        debug_print(
-            f"MOVING -> {target_junction['junction_id']} | "
-            f"DISTANCE = {distance:.3f} km"
-        )
-
-        # Reached current target
-        if distance < 0.02:
-            # Snap position and pop route atomically so APIs see updated route
-            with AMBULANCE_LOCK:
-                ambulance.latitude = target_junction["latitude"]
-                ambulance.longitude = target_junction["longitude"]
-                # Remove the reached junction from the route
-                if ambulance.route:
-                    ambulance.route.pop(0)
-
-            debug_print(f"REACHED {target_junction['junction_id']}")
-
-            # ==============================
-            # Incident Report
-            # ==============================
-
-            eta = calculate_eta(
-                distance,
-                ambulance.speed_kmph
-            )
-
-            direction = "right"
-
-            # Compute direction only if another junction exists
-            if len(ambulance.route) > 0:
-                next_junction = next(
-                    j for j in JUNCTIONS
-                    if j["junction_id"] == ambulance.route[0]
-                )
-
-                direction = get_route_direction(
-                    target_junction,
-                    next_junction
-                )
-
-            valid_lanes = filter_lanes_by_direction(
-                target_junction,
-                direction
-            )
-
-            _, selected_lane, urgency = evaluate_lanes(target_junction["lanes"], valid_lanes)
-
-            record_junction_activation(
-                ambulance.ambulance_id,
-                target_junction["junction_id"],
-                eta
-            )
-
-            record_lane_selection(
-                ambulance.ambulance_id,
-                selected_lane
-            )
-
-            if urgency == "HIGH":
-                record_high_urgency(
-                    ambulance.ambulance_id,
-                    target_junction["junction_id"]
-                )
-
-            debug_print("NEW ROUTE:", ambulance.route)
-
-            if len(ambulance.route) == 0:
-                finalize_report(
-                    ambulance.ambulance_id
-                )
-
+        try:
+            simulation_step()
+        except Exception:
+            logger.exception("Simulation tick failed")
         time.sleep(1)
+
 # =========================================================
 # ROOT
 # =========================================================
@@ -237,14 +169,18 @@ def update_ambulance(state: AmbulanceState):
     with AMBULANCE_LOCK:
         if not state.emergency_mode:
             previous = AMBULANCE_STORE.pop(state.ambulance_id, None)
-            if previous is not None:
+            LAST_RECOMMENDATIONS.pop(state.ambulance_id, None)
+            if previous is not None and previous.route:
                 finalize_report(state.ambulance_id, reason="stopped")
             return {"status": "standby", "ambulance_id": state.ambulance_id}
 
         previous = AMBULANCE_STORE.get(state.ambulance_id)
         if previous is None or not previous.route:
             initialize_report(state.ambulance_id)
+        LAST_RECOMMENDATIONS.pop(state.ambulance_id, None)
         AMBULANCE_STORE[state.ambulance_id] = state
+        if not state.route:
+            finalize_report(state.ambulance_id)
 
     debug_print("UPDATED ROUTE:", state.route)
     debug_print("STORE KEYS:", AMBULANCE_STORE.keys())
@@ -314,16 +250,22 @@ def filter_lanes_by_direction(junction, direction):
 # =========================================================
 
 def mock_occupancy(lane):
-    return random.randint(0, 10)
+    # Stable illustrative counts, explicitly not observations.
+    return {"j2_lane1.mp4": 0, "j2_lane2.mp4": 6, "j2_lane3.mp4": 4,
+            "j3_lane1.mp4": 2, "j3_lane2.mp4": 3, "j3_lane3.mp4": 8}.get(
+        lane.get("video"), {"L1": 0, "L2": 5, "L3": 4}.get(lane["lane_id"], 4)
+    )
 
 
 def get_lane_occupancy(lane):
 
     debug_print("YOLO ENABLED =", YOLO_ENABLED)
-    debug_print("VIDEO =", lane["video"])
+    debug_print("VIDEO =", lane.get("video"))
     debug_print("BEFORE YOLO")
 
     if YOLO_ENABLED:
+        if not lane.get("video"):
+            return None
         # Keep the simulated demo and API boot independent of detector dependencies.
         from backend.services.yolo_service import run_yolo_nth_frame
 
@@ -489,6 +431,7 @@ def get_distance_km(lat1, lon1, lat2, lon2):
         math.sin(dlon / 2) ** 2
     )
 
+    a = min(1.0, max(0.0, a))
     c = 2 * math.atan2(
         math.sqrt(a),
         math.sqrt(1 - a)
@@ -505,7 +448,8 @@ def get_distance_km(lat1, lon1, lat2, lon2):
 
 def get_traffic_multiplier():
 
-    hour = datetime.now().hour
+    from zoneinfo import ZoneInfo
+    hour = datetime.now(ZoneInfo("Asia/Kolkata")).hour
 
     if 8 <= hour <= 10 or 17 <= hour <= 19:
         return 1.5
@@ -709,15 +653,7 @@ def get_priority_junction(ambulance):
     if ambulance.speed_kmph <= 0:
         return {"status": "standby", "junction": None}
 
-    if distance < 0.02:
-        if len(route_ids) == 1:
-            distance = 0.02
-        else:
-            debug_print("JUNCTION ALREADY CROSSED")
-            return {
-                "status": "no_route",
-                "junction": None
-            }
+    # Approaching a junction at the same coordinates is a valid zero-ETA snapshot.
 
     eta = calculate_eta(
         distance,
@@ -774,6 +710,9 @@ def get_priority_junction(ambulance):
     return {
         "junction_id": junction["junction_id"],
         "location": junction["location"],
+        "junction_lat": junction["latitude"],
+        "junction_lon": junction["longitude"],
+        "simulation_speedup": SIMULATION_SPEEDUP,
         "eta": int(eta),
         "ambulance_lat": ambulance.latitude,
         "ambulance_lon": ambulance.longitude,
@@ -833,8 +772,9 @@ def priority_junction(ambulance_id: str):
         }
 
     with AMBULANCE_LOCK:
-        if AMBULANCE_STORE.get(ambulance_id) is not stored:
+        if AMBULANCE_STORE.get(ambulance_id) is not stored or stored.route != amb.route:
             return {"status": "standby", "junction": None}
+        LAST_RECOMMENDATIONS[ambulance_id] = result.copy()
 
     result["voice_enabled"] = TTS_ENABLED
     if not TTS_ENABLED:
@@ -858,7 +798,8 @@ def priority_junction(ambulance_id: str):
 @app.get("/incident-report/{ambulance_id}")
 def incident_report(ambulance_id: str):
 
-    report = get_report(ambulance_id)
+    with AMBULANCE_LOCK:
+        report = get_report(ambulance_id)
 
     if report is None:
         return {
@@ -868,36 +809,31 @@ def incident_report(ambulance_id: str):
     return report
 
 
+def _serve_audio(filename):
+    path = os.path.join(AUDIO_DIR, filename)
+    if not TTS_ENABLED or not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail="Voice unavailable; use text advisory")
+    return FileResponse(path, media_type="audio/mpeg")
+
+
 @app.get("/audio/advisory.mp3")
 def get_advisory_audio():
-    return FileResponse(
-        os.path.join(AUDIO_DIR, "advisory.mp3"),
-        media_type="audio/mpeg"
-    )
+    return _serve_audio("advisory.mp3")
 
 
 @app.get("/audio/advisory_tamil.mp3")
 def get_advisory_tamil_audio():
-    return FileResponse(
-        os.path.join(AUDIO_DIR, "advisory_tamil.mp3"),
-        media_type="audio/mpeg"
-    )
+    return _serve_audio("advisory_tamil.mp3")
 
 
 @app.get("/audio/advisory_english.mp3")
 def get_advisory_english_audio():
-    return FileResponse(
-        os.path.join(AUDIO_DIR, "advisory_english.mp3"),
-        media_type="audio/mpeg"
-    )
+    return _serve_audio("advisory_english.mp3")
 
 
 @app.get("/audio/advisory_hindi.mp3")
 def get_advisory_hindi_audio():
-    return FileResponse(
-        os.path.join(AUDIO_DIR, "advisory_hindi.mp3"),
-        media_type="audio/mpeg"
-    )
+    return _serve_audio("advisory_hindi.mp3")
 # =========================================================
 # START SIMULATOR
 # =========================================================

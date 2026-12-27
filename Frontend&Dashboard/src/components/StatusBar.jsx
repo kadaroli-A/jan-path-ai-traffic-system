@@ -91,7 +91,7 @@ const StatusBar = ({ connectionStatus, junctionData }) => {
             <span className="status-time">{currentTime.toLocaleTimeString('en-US', { hour12: false })}</span>
           </div>
           <div className="status-subtitle">
-            LIVE CONTROL CENTER
+            SIMULATION DASHBOARD
           </div>
         </div>
       </div>

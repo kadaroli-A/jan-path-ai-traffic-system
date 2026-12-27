@@ -70,6 +70,7 @@ const IncidentReport = ({ isEmergencyActive }) => {
         setError(false);
         if (data.error || !data.ambulance_id) {
           setPending(true);
+          setReportData(null);
         } else {
           setPending(false);
           setReportData(data);
@@ -92,7 +93,6 @@ const IncidentReport = ({ isEmergencyActive }) => {
 
   // Animated counters for numeric values - MUST be called before any returns
   const animatedJunctions = useAnimatedCounter(reportData?.junctions_activated || 0, 1200);
-  const animatedTimeSaved = useAnimatedCounter(reportData?.estimated_time_saved_sec || 0, 1500);
   const animatedUrgencyEvents = useAnimatedCounter(reportData?.high_urgency_events || 0, 1000);
   const animatedRunDuration = useAnimatedCounter(reportData?.total_run_duration_sec || 0, 1500);
 
@@ -167,10 +167,10 @@ const IncidentReport = ({ isEmergencyActive }) => {
             </span>
           </div>
 
-          {/* Junctions Activated - Animated Counter */}
+          {/* Junctions With Recommendation - Animated Counter */}
           <div className="incident-report-row metric-row">
             <div className="metric-content">
-              <span className="incident-report-label">Junctions Activated</span>
+              <span className="incident-report-label">Junctions With Recommendation</span>
               <div className="metric-value-container">
                 <span className="incident-report-value animated-counter">
                   {animatedJunctions}
@@ -180,19 +180,11 @@ const IncidentReport = ({ isEmergencyActive }) => {
             </div>
           </div>
 
-          {/* Estimated Time Saved - Animated Counter */}
-          <div className="incident-report-row metric-row highlight-row">
+          <div className="incident-report-row metric-row">
             <div className="metric-content">
-              <span className="incident-report-label">⚡ Time Saved</span>
-              <div className="metric-value-container">
-                <span className="incident-report-value highlight animated-counter">
-                  {animatedTimeSaved}
-                </span>
-                <span className="metric-unit">seconds</span>
-              </div>
-              <div className="metric-subtitle">
-                ≈ {formatDuration(animatedTimeSaved)} minutes
-              </div>
+              <span className="incident-report-label">Junctions traversed</span>
+              <span className="incident-report-value">{reportData.junctions_traversed ?? '—'}</span>
+              <div className="metric-subtitle">Actual time saved: not measured</div>
             </div>
           </div>
 
@@ -226,16 +218,16 @@ const IncidentReport = ({ isEmergencyActive }) => {
           </div>
 
           {/* Lane History */}
-          {reportData.lane_selections && reportData.lane_selections.length > 0 && (
+          {reportData.junction_history && reportData.junction_history.length > 0 && (
             <div className="incident-report-section">
               <div className="incident-report-section-title">
                 🛣 Lane Selection History
               </div>
               <div className="incident-report-list">
-                {reportData.lane_selections.map((lane, index) => (
+                {reportData.junction_history.map((entry, index) => (
                   <div key={index} className="incident-report-list-item">
-                    <span className="lane-badge">{lane}</span>
-                    <span className="lane-index">Selection #{index + 1}</span>
+                    <span className="lane-badge">{entry.lane ?? "No recommendation"}</span>
+                    <span className="lane-index">{entry.junction_id} · Visit #{index + 1}</span>
                   </div>
                 ))}
               </div>

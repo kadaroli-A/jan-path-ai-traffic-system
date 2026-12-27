@@ -102,7 +102,7 @@ const LiveLaneVisualizer = ({
               {/* Occupancy Bar with Percentage */}
               <div className="matrix-bar-container">
                 <div className="matrix-bar-label">
-                  <span>Occupancy</span>
+                  <span>Count scale (10)</span>
                   <span className="matrix-bar-percent">{known ? `${Math.round(occupancyPercent)}%` : "Unavailable"}</span>
                 </div>
                 <div className="matrix-bar-bg">
@@ -119,6 +119,7 @@ const LiveLaneVisualizer = ({
 
               {/* Footer with Status Badge */}
               <div className="matrix-lane-footer">
+                <span>{eligibleLaneIds.includes(laneId) ? "ROUTE COMPATIBLE" : "WRONG DIRECTION"}</span>
                 <div className={`matrix-status-badge ${status}`}>
                   <span className="status-badge-icon">{statusIcon}</span>
                   <span className="status-badge-label">{statusLabel}</span>

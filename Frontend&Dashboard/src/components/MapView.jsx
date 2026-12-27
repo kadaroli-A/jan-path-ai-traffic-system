@@ -40,6 +40,7 @@ L.Icon.Default.mergeOptions({
 const SmoothAmbulanceMarker = ({ position, targetPosition }) => {
   const markerRef = useRef(null);
   const [currentPos, setCurrentPos] = useState(position);
+  const currentPositionRef = useRef(position);
   const [rotation, setRotation] = useState(0);
   const animationRef = useRef(null);
   const startPosRef = useRef(position);
@@ -85,7 +86,7 @@ const SmoothAmbulanceMarker = ({ position, targetPosition }) => {
         (targetPosition[0] !== startPosRef.current[0] || 
          targetPosition[1] !== startPosRef.current[1])) {
       
-      const startPos = currentPos;
+      const startPos = currentPositionRef.current;
       startPosRef.current = startPos;
       startTimeRef.current = Date.now();
       
@@ -103,9 +104,11 @@ const SmoothAmbulanceMarker = ({ position, targetPosition }) => {
             targetPosition,
             progress
           );
+          currentPositionRef.current = newPos;
           setCurrentPos(newPos);
           animationRef.current = requestAnimationFrame(animate);
         } else {
+          currentPositionRef.current = targetPosition;
           setCurrentPos(targetPosition);
           animationRef.current = null;
         }
@@ -124,7 +127,7 @@ const SmoothAmbulanceMarker = ({ position, targetPosition }) => {
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [targetPosition, currentPos, calculateBearing, interpolatePosition]);
+  }, [targetPosition, calculateBearing, interpolatePosition]);
 
   // Create custom ambulance icon with rotation
   const createRotatedAmbulanceIcon = (rotation) => {
@@ -528,10 +531,10 @@ const MapView = ({ junctionData }) => {
   const ambulancePos = useMemo(() => {
 
   return [
-    junctionData?.ambulance_lat ||
+    junctionData?.ambulance_lat ??
       AMBULANCE_POSITION.lat,
 
-    junctionData?.ambulance_lon ||
+    junctionData?.ambulance_lon ??
       AMBULANCE_POSITION.lon
   ];
 
@@ -541,7 +544,8 @@ const MapView = ({ junctionData }) => {
 
     if (!junctionData?.junction_id) return null;
 
-    return JUNCTIONS?.[junctionData.junction_id] || null;
+    return { id: junctionData.junction_id, name: junctionData.location,
+      coords: [junctionData.junction_lat, junctionData.junction_lon] };
 
   }, [junctionData]);
 
@@ -563,6 +567,7 @@ const MapView = ({ junctionData }) => {
       const distance = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff);
       
       // Curve intensity based on distance (realistic road curvature)
+      if (distance === 0) return [startPoint, endPoint];
       const curveIntensity = Math.min(distance * 0.15, 0.003);
       
       for (let i = 0; i <= steps; i++) {

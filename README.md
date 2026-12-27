@@ -11,15 +11,15 @@ JAN-PATH is a React and FastAPI prototype. It uses a sample ambulance route, ETA
 3. It recommends the least congested compatible lane **with a known vehicle count**. A quiet lane going the wrong way is still rejected. If no compatible lane has a known count, it makes no recommendation: **unknown is not zero**.
 4. The dashboard shows the recommendation and a text advisory, then displays an incident report when the simulation ends. Turning emergency mode off clears the active recommendation.
 
-## Demo screenshots
+## Earlier demo screenshots (Dec 19 baseline)
 
-Captured from the local text-only simulation.
+Captured from the earlier local text-only simulation. The updated incident report no longer claims time saved.
 
 **Direction comes first.** L1 has zero vehicles, but it does not support the simulated ambulance's right turn. JAN-PATH recommends L3 instead.
 
 ![Simulated lane decision: L3 is selected for the right turn even though L1 has zero vehicles](screenshots/simulated-lane-decision.jpg)
 
-**Completed incident report.** All figures are from a simulated run, not measurements from real traffic.
+**Completed incident report.** Historical screenshot only. This older report showed an ETA-based time-saved value; the current report explicitly says actual time saved was not measured.
 
 ![Completed incident report for the simulated ambulance route](screenshots/simulation-incident-report.jpg)
 
@@ -33,7 +33,7 @@ Clone this repository and open two terminals. This demo does **not** require a S
 python -m venv .venv
 # macOS/Linux
 source .venv/bin/activate
-python -m pip install fastapi uvicorn python-dotenv httpx
+python -m pip install -r requirements-demo.txt
 JANPATH_TTS_ENABLED=false JANPATH_YOLO_ENABLED=false python -m uvicorn backend.main:app --port 8000
 ```
 
@@ -41,7 +41,7 @@ On Windows PowerShell, use these commands instead:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install fastapi uvicorn python-dotenv httpx
+.\.venv\Scripts\python.exe -m pip install -r requirements-demo.txt
 $env:JANPATH_TTS_ENABLED = "false"
 $env:JANPATH_YOLO_ENABLED = "false"
 .\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
@@ -57,12 +57,24 @@ npm start
 
 Open [localhost:3000](http://localhost:3000). The demo starts when the dashboard loads. Look for the **SIMULATED** occupancy label, the lane recommendation, and then the incident report. The API documentation is at [localhost:8000/docs](http://127.0.0.1:8000/docs).
 
+## One-window local showcase (recommended)
+
+From the repository root, install Python dependencies (`python -m pip install -r requirements-demo.txt`). In `Frontend&Dashboard`, run `npm ci`, then build for the same-origin API:
+- Linux/macOS: `REACT_APP_API_BASE_URL=/api npm run build`
+- Windows PowerShell: `$env:REACT_APP_API_BASE_URL="/api"; npm run build`
+
+Return to the repository root and run `python -m uvicorn backend.demo:app --host 127.0.0.1 --port 8000`. Open http://127.0.0.1:8000. The UI starts a synthetic J2 → J3 mission and supports Stop simulation and Start / replay. No paid API, camera or sample footage is needed. The map tiles may need internet; the simulated route, counts, and report do not. The mission is accelerated 20× for demonstration; modelled ETA is not wall-clock arrival time or measured time savings.
+
+The direction heuristic is an illustrative route-segment rule (including an assumed right turn at the destination), not real road-navigation geometry. The fixed J2 counts are L1=0, L2=6, L3=4; J3 counts are L1=2, L2=3, L3=8. Both select L3 for the demo right-turn route, with J3 high urgency. A report records the actual last returned recommendation for each visited junction; no recommendation is recorded when no valid observation was returned.
+
 ## Tests and deployment
 
 - Backend regression tests: `python -m unittest discover -s tests -v` from the repository root.
+- Frontend regression tests: `CI=true npm test -- --watchAll=false --runInBand` from `Frontend&Dashboard` (PowerShell: set `$env:CI="true"` first).
+- Same-origin HTTP mission smoke: `python scripts/smoke_demo.py` from the root after the /api production build.
 - Frontend production build: `npm run build` from `Frontend&Dashboard`.
 - To point a hosted frontend at an API, set `REACT_APP_API_BASE_URL` to the deployed API's HTTPS URL **before** building. By default, the dashboard targets `http://127.0.0.1:8000`. Building the frontend does not deploy either service.
-- The supported portfolio demo is the local text flow. Live cloud voice and public hosting are not verified. Optional YOLOv8 mode uses separately supplied sample footage, not a live camera feed.
+- The supported portfolio demo is the local text flow, with TTS and YOLO defaulting to off. The optional modes are not part of the verified demo. Live cloud voice and public hosting are not verified. Optional YOLOv8 mode uses separately supplied sample footage, not a live camera feed.
 
 ## Main API endpoints
 
