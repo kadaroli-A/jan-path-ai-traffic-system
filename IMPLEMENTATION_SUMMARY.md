@@ -1,5 +1,8 @@
 # Voice System Implementation Summary
 
+> **Historical development notes — superseded.** This earlier voice-fallback document is preserved for development history. Claims of guaranteed playback or production readiness and older setup commands are not the current verified status. JAN-PATH is a local simulation; cloud TTS and YOLO are off by default, and text remains available if audio fails. Use the [current README](README.md) and [release notes](RELEASE_NOTES.md) for the supported demo.
+
+
 ## ✅ Production-Ready Fallback System Implemented
 
 The JAN-PATH backend now has a guaranteed voice delivery system that makes the voice feature impossible to fail.

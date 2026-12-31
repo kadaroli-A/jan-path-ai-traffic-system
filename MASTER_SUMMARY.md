@@ -1,5 +1,8 @@
 # JAN-PATH VOICE SYSTEM FALLBACK - MASTER SUMMARY
 
+> **Historical development notes — superseded.** This earlier voice-fallback document is preserved for development history. Claims of guaranteed playback or production readiness and older setup commands are not the current verified status. JAN-PATH is a local simulation; cloud TTS and YOLO are off by default, and text remains available if audio fails. Use the [current README](README.md) and [release notes](RELEASE_NOTES.md) for the supported demo.
+
+
 ## 🎯 Mission Accomplished
 
 A production-ready, **impossible-to-fail** voice system has been successfully implemented for JAN-PATH's emergency ambulance routing backend.

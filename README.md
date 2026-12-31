@@ -1,53 +1,120 @@
 # JAN-PATH
 
-**Direction-aware lane recommendations for a simulated ambulance.**
+**AI-assisted emergency vehicle traffic intelligence — a local simulation prototype.**
 
-JAN-PATH is a React and FastAPI prototype. It uses a sample ambulance route, ETA, and labeled **simulated** vehicle counts to recommend a lane at the upcoming junction. It does not detect real ambulances, receive live GPS, or control traffic signals.
+JAN-PATH is a final-year ECE project built with React and FastAPI. It simulates an ambulance approaching junctions on a supplied route and recommends a compatible lane using route direction, estimated arrival time and vehicle occupancy. It provides multilingual advisory text, optional offline synthetic speech and a post-mission report.
 
-## How it works
+> **Simulation only.** The verified showcase uses synthetic coordinates, route and vehicle counts. It does not detect real ambulances, receive live GPS/CCTV, control traffic lights, provide driver navigation, or operate on public roads. The signal display is explanatory, not an instruction sent to hardware. It is not a production emergency-dispatch or safety system.
 
-1. The dashboard sends a sample ambulance update to the API when it opens. The backend simulator advances the ambulance along its route.
-2. The API uses route and ETA to select the upcoming junction, then filters out lanes that do not serve the ambulance's intended direction.
-3. It recommends the least congested compatible lane **with a known vehicle count**. A quiet lane going the wrong way is still rejected. If no compatible lane has a known count, it makes no recommendation: **unknown is not zero**.
-4. The dashboard shows the recommendation and a text advisory, then displays an incident report when the simulation ends. Turning emergency mode off clears the active recommendation.
+## What is implemented
 
-## Earlier demo screenshots (Dec 19 baseline)
+| Component | Current showcase |
+| --- | --- |
+| Route and ETA | A sample ambulance follows J2 (Kathipara) → J3 (Teynampet). The simulator advances at 20× demonstration speed; ETA is modelled. |
+| Lane decision | A deterministic direction-aware rule filters incompatible lanes and chooses the least congested eligible lane **with a known count**. |
+| Occupancy | Fixed, labelled **SIMULATED** lane counts in the default mode. Unknown occupancy is not interpreted as zero vehicles. |
+| Dashboard | React/Leaflet visualization, junction and signal illustrations, lane recommendations, urgency, connection recovery, and Stop simulation / Start or replay. |
+| Advisory | Tamil, English and Hindi text; optional local eSpeak NG audio. A stale or stopped mission clears its recommendation and playback. |
+| Incident report | Traversed junctions, actual returned lane recommendations, urgency and end reason. The report does not claim measured travel-time savings. |
+| Computer vision | Optional YOLOv8 sample-video experiment, disabled by default; not live-camera detection or a verified part of the current showcase. |
 
-Captured from the earlier local text-only simulation. The updated incident report no longer claims time saved.
+A sample mission is seeded by the dashboard when it opens. The API selects the next junction, estimates arrival from the synthetic position and speed, determines an illustrative required direction, filters out incompatible or unknown-count lanes and returns the recommended lane. The dashboard polls for updates; a disconnect clears the old recommendation and retries. At mission completion, the report records the last decision actually returned for each junction.
 
-**Direction comes first.** L1 has zero vehicles, but it does not support the simulated ambulance's right turn. JAN-PATH recommends L3 instead.
+### Architecture
 
-![Simulated lane decision: L3 is selected for the right turn even though L1 has zero vehicles](screenshots/simulated-lane-decision.jpg)
+```mermaid
+flowchart LR
+   UI["React dashboard"] -->|"Sample route and position"| API["FastAPI"]
+   API --> SIM["Synthetic ambulance simulator"]
+   SIM --> RULES["ETA + direction + known-count filter"]
+   COUNTS["Fixed simulated lane counts"] --> RULES
+   RULES --> UI
+   RULES --> ADVICE["Tamil / English / Hindi advisory text"]
+   ADVICE --> VOICE["Optional local eSpeak NG WAV"]
+   ADVICE --> UI
+   VOICE --> UI
+   RULES --> REPORT["Simulation incident report"]
+   REPORT --> UI
+```
 
-**Completed incident report.** Historical screenshot only. This older report showed an ETA-based time-saved value; the current report explicitly says actual time saved was not measured.
+The direction heuristic is an illustrative route-segment rule (including an assumed right turn at the destination), not road-navigation geometry. Fixed J2 counts are L1=0, L2=6, L3=4; J3 counts are L1=2, L2=3, L3=8. Both select L3 for the example right-turn route; J2 excludes the empty but incompatible left-turn lane.
 
-![Completed incident report for the simulated ambulance route](screenshots/simulation-incident-report.jpg)
+### Historical demo screenshots (19 December baseline)
 
-## Run the local text demo
+These are earlier local text-only captures, not screenshots of a real deployed traffic-control system.
 
-Clone this repository and open two terminals. This demo does **not** require a Sarvam key, a webcam, or sample videos. The map uses OpenStreetMap tiles, so the base map needs an internet connection.
+**Direction comes first.** L1 has zero vehicles, but does not support the simulated ambulance's right turn, so JAN-PATH selects L3.
 
-**Terminal 1 — API, from the repository root**
+![Simulated lane decision showing L3 selected for the right turn](screenshots/simulated-lane-decision.jpg)
+
+**Completed report (historical).** The older screenshot included an ETA-based time-saved estimate. The current report instead says actual time saving was not measured.
+
+![Historical completed incident report](screenshots/simulation-incident-report.jpg)
+
+## Run locally
+
+Requirements: Python 3.12 (or compatible Python 3.x), Node.js and npm, and a modern browser. The initial dependency installation and OpenStreetMap tiles need internet; the simulated route, lane counts, text and incident report do not. No paid API, camera, GPS device, sample footage or YOLO model is needed for the default demo.
+
+Clone the full repository:
 
 ```bash
+git clone https://github.com/kadaroli-A/jan-path-ai-traffic-system.git
+cd jan-path-ai-traffic-system
 python -m venv .venv
-# macOS/Linux
+```
+
+### Option A — one-window showcase (recommended)
+
+Build the production dashboard with a same-origin API, then serve both from FastAPI.
+
+Linux/macOS:
+
+```bash
 source .venv/bin/activate
 python -m pip install -r requirements-demo.txt
-JANPATH_TTS_ENABLED=false JANPATH_YOLO_ENABLED=false python -m uvicorn backend.main:app --port 8000
+cd "Frontend&Dashboard"
+npm ci
+REACT_APP_API_BASE_URL=/api npm run build
+cd ..
+JANPATH_TTS_ENABLED=false JANPATH_YOLO_ENABLED=false python -m uvicorn backend.demo:app --host 127.0.0.1 --port 8000
 ```
 
-On Windows PowerShell, use these commands instead:
+Windows PowerShell:
 
 ```powershell
-python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements-demo.txt
+cd "Frontend&Dashboard"
+npm ci
+$env:REACT_APP_API_BASE_URL = "/api"
+npm run build
+cd ..
 $env:JANPATH_TTS_ENABLED = "false"
 $env:JANPATH_YOLO_ENABLED = "false"
-.\.venv\Scripts\python.exe -m uvicorn backend.main:app --port 8000
+.\.venv\Scripts\python.exe -m uvicorn backend.demo:app --host 127.0.0.1 --port 8000
 ```
 
-**Terminal 2 — dashboard, from the repository root**
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). API documentation is at [http://127.0.0.1:8000/api/docs](http://127.0.0.1:8000/api/docs). The production `build/` directory is generated locally and intentionally not tracked in Git.
+
+### Option B — separate development frontend and API
+
+Install the Python demo requirements as above, then open two terminals.
+
+**Terminal 1, repository root (Linux/macOS):**
+
+```bash
+source .venv/bin/activate
+JANPATH_TTS_ENABLED=false JANPATH_YOLO_ENABLED=false python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+**Terminal 1, Windows PowerShell instead:**
+
+```powershell
+$env:JANPATH_TTS_ENABLED = "false"
+$env:JANPATH_YOLO_ENABLED = "false"
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
+
+**Terminal 2, repository root (all systems):**
 
 ```bash
 cd "Frontend&Dashboard"
@@ -55,49 +122,99 @@ npm ci
 npm start
 ```
 
-Open [localhost:3000](http://localhost:3000). The demo starts when the dashboard loads. Look for the **SIMULATED** occupancy label, the lane recommendation, and then the incident report. The API documentation is at [localhost:8000/docs](http://127.0.0.1:8000/docs).
+Open [http://localhost:3000](http://localhost:3000), keeping the API terminal open. Separate development API docs are at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). The frontend API base defaults to `http://127.0.0.1:8000`; remove an earlier `REACT_APP_API_BASE_URL=/api` shell override when switching to this split-server mode.
 
-## One-window local showcase (recommended)
+### Optional free offline Tamil / English / Hindi advisory audio
 
-From the repository root, install Python dependencies (`python -m pip install -r requirements-demo.txt`). In `Frontend&Dashboard`, run `npm ci`, then build for the same-origin API:
-- Linux/macOS: `REACT_APP_API_BASE_URL=/api npm run build`
-- Windows PowerShell: `$env:REACT_APP_API_BASE_URL="/api"; npm run build`
+The default demo is text-only. For local synthetic audio, install or extract [official eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) with its language data. Set the executable path **before** starting either backend:
 
-Return to the repository root and run `python -m uvicorn backend.demo:app --host 127.0.0.1 --port 8000`. Open http://127.0.0.1:8000. The UI starts a synthetic J2 → J3 mission and supports Stop simulation and Start / replay. No paid API, camera or sample footage is needed. The map tiles may need internet; the simulated route, counts, and report do not. The mission is accelerated 20× for demonstration; modelled ETA is not wall-clock arrival time or measured time savings.
+Linux/macOS:
 
-The direction heuristic is an illustrative route-segment rule (including an assumed right turn at the destination), not real road-navigation geometry. The fixed J2 counts are L1=0, L2=6, L3=4; J3 counts are L1=2, L2=3, L3=8. Both select L3 for the demo right-turn route, with J3 high urgency. A report records the actual last returned recommendation for each visited junction; no recommendation is recorded when no valid observation was returned.
+```bash
+export JANPATH_OFFLINE_TTS_EXECUTABLE="$(command -v espeak-ng)"
+```
 
-## Optional free offline voice
+Windows PowerShell (replace the example path with the installed executable):
 
-The default remains text-only, with no paid API or camera. To enable on-demand synthetic Tamil, English and Hindi speech, install or extract [eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) from its official release and set `JANPATH_OFFLINE_TTS_EXECUTABLE` to the full path of `espeak-ng` (on Windows, `espeak-ng.exe`) before launching the backend. Keep `JANPATH_TTS_ENABLED=false` and `JANPATH_YOLO_ENABLED=false`. The engine is an external dependency and is not bundled in this repository.
+```powershell
+$env:JANPATH_OFFLINE_TTS_EXECUTABLE = "C:\path\to\espeak-ng.exe"
+```
 
-In an active simulation, select **Speak Tamil**, **Speak English**, or **Speak Hindi**. The server synthesizes its current advisory to WAV locally, not arbitrary user text. The player stops stale speech when the junction changes, the mission stops, or the connection is lost. Select **Stop voice** to cancel. If the engine is missing or unavailable, text remains accessible. The offline voice is synthetic, not the Sarvam cloud voice.
+Keep `JANPATH_TTS_ENABLED=false` and `JANPATH_YOLO_ENABLED=false` (or PowerShell equivalents). Restart the backend. In an active simulation select **Speak Tamil**, **Speak English** or **Speak Hindi**. Use **Stop voice** to cancel. The server synthesizes its current advisory, not arbitrary user-provided text, and returns a local WAV. Stale junctions and stopped simulations cannot request active advisory audio. Missing or unavailable eSpeak NG leaves text readable.
 
-## Tests and deployment
+The voice is synthetic, not the Sarvam cloud voice. The cloud/Sarvam and legacy pyttsx3 fallback paths remain optional and disabled in the default demo; cloud credentials and paid calls are not needed. Actual offline WAV playback was verified on the Windows laptop on 27 December 2026.
 
-- Backend regression tests: `python -m unittest discover -s tests -v` from the repository root.
-- Frontend regression tests: `CI=true npm test -- --watchAll=false --runInBand` from `Frontend&Dashboard` (PowerShell: set `$env:CI="true"` first).
-- Same-origin HTTP mission smoke: `python scripts/smoke_demo.py` from the root after the /api production build.
-- Frontend production build: `npm run build` from `Frontend&Dashboard`.
-- To point a hosted frontend at an API, set `REACT_APP_API_BASE_URL` to the deployed API's HTTPS URL **before** building. By default, the dashboard targets `http://127.0.0.1:8000`. Building the frontend does not deploy either service.
-- The supported portfolio demo is the local simulation, with cloud TTS and YOLO defaulting to off. The optional eSpeak NG offline voice was verified on Windows. Live cloud voice and public hosting are not verified. Optional YOLOv8 mode uses separately supplied sample footage, not a live camera feed.
+### Checklist for a college or interview demo
 
-## Main API endpoints
+1. Open the dashboard. Confirm the occupancy panel is marked **SIMULATED**.
+2. Observe J2: zero-count L1 is incompatible; active recommended lane is L3.
+3. Observe J3: same lane L3, high urgency and multilingual text.
+4. If eSpeak NG is configured, select one language during an active advisory and test **Stop voice**.
+5. The completed mission shows two traversed junctions, L3/L3, a completed end reason, and no measured time savings.
+6. Select **Start / replay**, then **Stop simulation**. The lane recommendation and advisory must clear. A lost API connection similarly clears stale guidance.
+7. Keep the sample local; explain that the demonstration is simulated and does not control signals.
 
-| Method | Endpoint | Purpose |
+## API reference
+
+For the one-window build, prefix these routes with `/api`. `backend.main` serves them without this prefix in split-server mode.
+
+| Method | Route | Purpose |
 | --- | --- | --- |
-| POST | `/ambulance/update` | Update the simulated ambulance state |
-| GET | `/priority-junction/{ambulance_id}` | Read the lane recommendation or standby state |
-| GET | `/incident-report/{ambulance_id}` | Read the simulation report |
+| GET | `/` | API readiness response |
+| POST | `/ambulance/update` | Update the simulated ambulance state or stop the mission |
+| GET | `/ambulance/{ambulance_id}` | Current synthetic ambulance position and route |
+| GET | `/priority-junction/{ambulance_id}` | Current recommendation or standby |
+| GET | `/incident-report/{ambulance_id}` | Simulation report |
+| GET | `/offline-advisory/{ambulance_id}/{junction_id}/{language}` | On-demand current advisory WAV when eSpeak NG is configured |
+
+## Tests and verified status
+
+From the repository root (Python demo dependencies installed):
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+From `Frontend&Dashboard/` (after `npm ci`):
+
+```bash
+CI=true npm test -- --watchAll=false --runInBand
+REACT_APP_API_BASE_URL=/api npm run build
+```
+
+In Windows PowerShell use `$env:CI = "true"` and `$env:REACT_APP_API_BASE_URL = "/api"` before the corresponding npm commands.
+
+Then, from the repository root, exercise the real same-origin HTTP API and generated assets:
+
+```bash
+python scripts/smoke_demo.py
+```
+
+The HTTP smoke launches the local server, verifies production entrypoints, runs the accelerated J2 → J3 mission, checks the report and stop/replay behaviour, then shuts down. Cloud TTS and YOLO are disabled for this verification.
+
+**27 December 2026 Windows verification:** GitHub implementation commit `9f98321` includes the tested offline voice and reliability fixes. Both original laptop project folders were synchronized then; 34 Python tests, 7 React/Jest tests, a production build and actual local HTTP mission passed. Local Tamil, English and Hindi WAV playback was verified on that laptop. See [release notes](RELEASE_NOTES.md). Later physical laptop synchronization is not asserted.
+
+**31 December 2026 clean-checkout verification:** At the same implementation commit, 34 Python tests and 7 React/Jest tests passed again on Linux. The production same-origin build compiled, and the actual HTTP smoke served both assets, completed J2 → J3 in 28 seconds of demonstration time, selected L3 twice, recorded one high-urgency event, reported no measured time savings, and passed stop/replay. A separate real eSpeak NG 1.52.0 API test returned non-silent Tamil, English and Hindi WAVs and rejected stale voice after stop (HTTP 409). No cloud inference or paid API was used. This Linux verification does not replace a fresh physical-laptop or Android playback check.
+
+**Limitations:** No public deployment, real camera/road/GPS integration, actual traffic signal control, field performance or emergency safety certification has been verified. No claim of actual time saved or guaranteed audio output is made. Browser map availability and optional speech depend on their respective local and network dependencies. The API uses in-memory shared simulation state, open CORS and no user authentication; do not expose it as a public production service.
 
 ## Project layout
 
-| Directory | Purpose |
+| Path | Purpose |
 | --- | --- |
-| `Frontend&Dashboard/` | React dashboard and Leaflet map |
-| `backend/` | FastAPI, simulator, lane logic, and report generation |
-| `data/` | Sample junction and route data |
-| `tests/` | Backend regression and voice-fallback tests |
-| `screenshots/` | Demo captures |
+| `Frontend&Dashboard/` | React dashboard, Leaflet map, connection/replay logic and frontend tests |
+| `backend/main.py` | FastAPI simulation and lane decisions |
+| `backend/demo.py` | Local same-origin delivery of the generated React build |
+| `backend/services/` | Reports and optional voice / sample-video components |
+| `data/junctions.json` | Sample junctions, lane directions and optional video filenames |
+| `requirements-demo.txt` | Minimal supported simulation dependencies |
+| `tests/` | Backend regression and voice fallback tests |
+| `scripts/smoke_demo.py` | Local HTTP mission verification |
+| `yolo-test/` | Historical optional sample-video experiments; existing tracked YOLOv8n checkpoint |
+| `screenshots/` | Historical local demo captures |
+
+The legacy `requirements.txt` is a broad historical environment export; use `requirements-demo.txt` for the documented showcase. The existing `yolo-test/yolov8n.pt` is a legacy checkpoint already tracked in Git; it is not loaded during the default simulation. No sample footage or eSpeak NG binary is bundled. Optional YOLO sample-video operation and checkpoint provenance/licensing have not been reverified; obtain verified dependencies and footage separately if exploring that experiment. Do not commit credentials, private footage, generated audio, new model weights or local dependency folders.
+
+Earlier voice-fallback and deployment notes remain in the repository for development history, not as a production guarantee or the current setup procedure. Follow this README and [release notes](RELEASE_NOTES.md) for the verified showcase.
 
 Final-year ECE project · Mailam Engineering College, affiliated with Anna University.

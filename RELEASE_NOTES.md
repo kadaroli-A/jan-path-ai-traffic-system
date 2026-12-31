@@ -35,3 +35,11 @@ The delivered ZIP contains the prebuilt /api React assets. Use README.md to deve
 ## Offline voice verification - 27 December 2026
 - Optional checksum-verified eSpeak NG 1.52.0 was extracted locally (not bundled). Actual API returned non-silent WAV for Tamil, English and Hindi, and all three completed playback in the real laptop browser. Stop voice and Stop simulation cleared audio and advisory; the original separate dashboard also completed Tamil playback. No paid API was used.
 - 34 Python tests and 7 frontend tests passed; the production build compiled. The earlier cloud voice remains optional and unverified.
+
+## GitHub clean-checkout verification — 31 December 2026
+
+- Verified the latest published implementation commit `9f98321051d72e9b8d14577e6afe5437def4b7fd` from a fresh Git checkout. No runtime changes were needed.
+- Python unittest: 34/34; React/Jest: 7/7 across three suites. Pinned frontend dependencies installed with `npm ci`; some maintained-version/deprecation warnings remain in the historical React Scripts toolchain.
+- Same-origin production React build compiled, and the actual loopback HTTP smoke loaded both frontend assets, completed J2 → J3 with L3/L3, two traversed junctions, one high urgency, null actual time saved and stop/replay passing. Demo elapsed time was 28 seconds, not measured road travel saving.
+- Real eSpeak NG 1.52.0 installed temporarily outside the checkout in Linux returned non-silent WAVs for all three current advisory languages (Tamil 10.81 s, English 7.75 s, Hindi 8.24 s) and rejected stale audio after stop (HTTP 409). No cloud provider was contacted. Physical Windows playback was last verified on 27 December; no fresh laptop/Android synchronization or real-road/public-hosting verification is asserted.
+- Updated the primary and frontend README, marked old voice-fallback documents as historical, and ignored local virtual environments, environment variants and generated advisory audio. No existing tracked checkpoint or source code was removed, and no external binary or generated build was committed.

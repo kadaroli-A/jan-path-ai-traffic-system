@@ -23,3 +23,9 @@ node_modules/
 
 *.pt
 *.mp4
+
+# Local virtual environments, secret files and generated advisory output
+.venv/
+.env.*
+!.env.example
+backend/audio/
