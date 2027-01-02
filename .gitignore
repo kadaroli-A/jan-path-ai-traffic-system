@@ -29,3 +29,6 @@ node_modules/
 .env.*
 !.env.example
 backend/audio/
+
+# Per-machine optional voice/model configuration
+JANPATH_LOCAL_CONFIG.cmd

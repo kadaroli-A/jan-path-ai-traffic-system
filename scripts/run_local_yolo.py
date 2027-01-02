@@ -9,7 +9,19 @@ sys.path.insert(0, str(ROOT))
 parser = argparse.ArgumentParser()
 parser.add_argument("--simulated", action="store_true", help="Use clearly labeled fixed fallback counts")
 parser.add_argument("--port", default=8000, type=int)
+parser.add_argument("--public-samples", action="store_true", help="Use the openly licensed repository video excerpts")
 args = parser.parse_args()
+if args.simulated and args.public_samples:
+    parser.error("Choose either --simulated or --public-samples")
+if not args.simulated:
+    needed = [f"{junction}_lane{lane}.mp4" for junction in ("j2", "j3") for lane in (1, 2, 3)]
+    original = ROOT / "yolo-test"
+    public = ROOT / "public-samples"
+    if args.public_samples or (not os.getenv("JANPATH_VIDEO_DIR") and not all((original / n).is_file() for n in needed)):
+        os.environ["JANPATH_VIDEO_DIR"] = str(public)
+        print("Using licensed public sample-video pack", flush=True)
+    else:
+        print("Using local sample-video folder", flush=True)
 os.environ["JANPATH_YOLO_ENABLED"] = "false" if args.simulated else "true"
 os.environ["JANPATH_TTS_ENABLED"] = "false"
 if not args.simulated:
