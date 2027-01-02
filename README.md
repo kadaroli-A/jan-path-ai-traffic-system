@@ -4,7 +4,7 @@
 
 JAN-PATH is a final-year ECE project built with React and FastAPI. It simulates an ambulance approaching junctions on a supplied route and recommends a compatible lane using route direction, estimated arrival time and vehicle occupancy. It provides multilingual advisory text, optional offline synthetic speech and a post-mission report.
 
-> **Simulation only.** The verified showcase uses synthetic coordinates, route and vehicle counts. It does not detect real ambulances, receive live GPS/CCTV, control traffic lights, provide driver navigation, or operate on public roads. The signal display is explanatory, not an instruction sent to hardware. It is not a production emergency-dispatch or safety system.
+> **Simulation only.** The showcase uses synthetic coordinates and route. The default mode uses simulated counts; the local YOLO mode uses actual detections from prerecorded sample videos. It does not detect real ambulances, receive live GPS/CCTV, control traffic lights, provide driver navigation, or operate on public roads. The signal display is explanatory, not an instruction sent to hardware. It is not a production emergency-dispatch or safety system.
 
 ## What is implemented
 
@@ -12,11 +12,11 @@ JAN-PATH is a final-year ECE project built with React and FastAPI. It simulates 
 | --- | --- |
 | Route and ETA | A sample ambulance follows J2 (Kathipara) → J3 (Teynampet). The simulator advances at 20× demonstration speed; ETA is modelled. |
 | Lane decision | A deterministic direction-aware rule filters incompatible lanes and chooses the least congested eligible lane **with a known count**. |
-| Occupancy | Fixed, labelled **SIMULATED** lane counts in the default mode. Unknown occupancy is not interpreted as zero vehicles. |
+| Occupancy | Fixed, labelled **SIMULATED** lane counts in the default mode; **VIDEO SAMPLE** counts in YOLO mode. Unknown occupancy is not interpreted as zero vehicles. |
 | Dashboard | React/Leaflet visualization, junction and signal illustrations, lane recommendations, urgency, connection recovery, and Stop simulation / Start or replay. |
 | Advisory | Tamil, English and Hindi text; optional local eSpeak NG audio. A stale or stopped mission clears its recommendation and playback. |
 | Incident report | Traversed junctions, actual returned lane recommendations, urgency and end reason. The report does not claim measured travel-time savings. |
-| Computer vision | Optional YOLOv8 sample-video experiment, disabled by default; not live-camera detection or a verified part of the current showcase. |
+| Computer vision | Verified local YOLOv8 CPU inference on prerecorded samples; actual detected counts feed the lane decision. The default simulation remains available without model dependencies. |
 
 A sample mission is seeded by the dashboard when it opens. The API selects the next junction, estimates arrival from the synthetic position and speed, determines an illustrative required direction, filters out incompatible or unknown-count lanes and returns the recommended lane. The dashboard polls for updates; a disconnect clears the old recommendation and retries. At mission completion, the report records the last decision actually returned for each junction.
 
@@ -124,6 +124,28 @@ npm start
 
 Open [http://localhost:3000](http://localhost:3000), keeping the API terminal open. Separate development API docs are at [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs). The frontend API base defaults to `http://127.0.0.1:8000`; remove an earlier `REACT_APP_API_BASE_URL=/api` shell override when switching to this split-server mode.
 
+### Local YOLOv8 sample-video dashboard (verified on 2 January 2027)
+
+This mode uses actual CPU detections on prerecorded video, not live CCTV, object tracking or real-world signal control. Place your own appropriately licensed `j2_lane1.mp4` through `j2_lane3.mp4` and `j3_lane1.mp4` through `j3_lane3.mp4` in `yolo-test/`. The original low/medium/high samples yielded **3, 7, 26** detected vehicles at both junctions; these are measured example results, not hardcoded values. The service samples the tenth frame by default and caches counts for unchanged sample files; replacing a file invalidates its cached count. Unavailable footage is unknown, not zero.
+
+Install the normal demo dependencies, then the tested free CPU stack in an isolated environment:
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install --index-url https://pypi.org/simple --extra-index-url https://download.pytorch.org/whl/cpu "torch==2.12.0+cpu" "torchvision==0.27.0+cpu"
+python -m pip install "ultralytics==8.4.62"
+```
+
+Build the React dashboard for `/api` as above. No AWS account, paid API or GPU is needed. Use the existing local checkpoint or set `JANPATH_YOLO_MODEL` to a trusted local weights file; `JANPATH_VIDEO_DIR` optionally points to your local sample-video directory.
+
+```bash
+python scripts/run_local_yolo.py
+```
+
+Open `http://127.0.0.1:8000/` after the six sample counts print and the server starts. The launcher precomputes counts before serving the dashboard so model startup cannot time out the first frontend poll. If samples or dependencies are unavailable, explicitly restart with `python scripts/run_local_yolo.py --simulated` for labeled fallback counts. Use the offline eSpeak NG environment setting below for local speech.
+
+**Verified on 2 January:** actual YOLO detections, J2/J3 API, Windows browser mission through both junctions, completed incident report, and separate non-silent Tamil/English/Hindi WAV responses while in YOLO mode. 38 Python tests (including four new sample tests) and 7 React tests passed; production build passed. The full mission is still a synthetic demonstration, and no actual time-savings or detector accuracy claim is made.
+
 ### Optional free offline Tamil / English / Hindi advisory audio
 
 The default demo is text-only. For local synthetic audio, install or extract [official eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) with its language data. Set the executable path **before** starting either backend:
@@ -213,7 +235,7 @@ The HTTP smoke launches the local server, verifies production entrypoints, runs 
 | `yolo-test/` | Historical optional sample-video experiments; existing tracked YOLOv8n checkpoint |
 | `screenshots/` | Historical local demo captures |
 
-The legacy `requirements.txt` is a broad historical environment export; use `requirements-demo.txt` for the documented showcase. The existing `yolo-test/yolov8n.pt` is a legacy checkpoint already tracked in Git; it is not loaded during the default simulation. No sample footage or eSpeak NG binary is bundled. Optional YOLO sample-video operation and checkpoint provenance/licensing have not been reverified; obtain verified dependencies and footage separately if exploring that experiment. Do not commit credentials, private footage, generated audio, new model weights or local dependency folders.
+The legacy `requirements.txt` is a broad historical environment export; use `requirements-demo.txt` for the documented showcase. The existing `yolo-test/yolov8n.pt` is a legacy checkpoint already tracked in Git; it is not loaded during the default simulation. No sample footage or eSpeak NG binary is bundled. YOLO sample-video operation was reverified on the Windows laptop on 2 January 2027. Use appropriately licensed footage and a trusted checkpoint; the original sample videos are kept local and not bundled. Do not commit credentials, private footage, generated audio, new model weights or local dependency folders.
 
 Earlier voice-fallback and deployment notes remain in the repository for development history, not as a production guarantee or the current setup procedure. Follow this README and [release notes](RELEASE_NOTES.md) for the verified showcase.
 
