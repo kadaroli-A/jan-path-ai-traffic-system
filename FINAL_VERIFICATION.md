@@ -37,3 +37,6 @@ The repository includes silent short excerpts from the three user-provided origi
 Audio checks returned actual non-silent WAV responses with no paid calls: Tamil, English and Hindi. Physical speaker quality is not certified by automated tests. All signal recommendations, routing and ETA are illustrative, and the incident report does not claim measured time savings.
 
 See [video sources and permissions](public-samples/README.md), [README setup](README.md), and [final screenshots](screenshots/).
+## Windows device follow-up (2 January 2027)
+
+Ran the lightweight simulation with actual offline eSpeak NG voice (YOLO counts were verified separately in the final release test). On the physical laptop browser, Tamil, English and Hindi all reached the visible Playing voice state; Stop voice displayed Voice stopped. The mission completed as expected. A local Windows audio diagnostic confirmed one input and one output device, successful default-output playback and 64,000 bytes of non-silent microphone PCM (no recording saved or shared). System volume and device preferences were left unchanged. Subjective acoustic speaker quality is not independently certified.
