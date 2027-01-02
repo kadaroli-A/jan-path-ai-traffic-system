@@ -27,7 +27,7 @@ flowchart LR
    UI["React dashboard"] -->|"Sample route and position"| API["FastAPI"]
    API --> SIM["Synthetic ambulance simulator"]
    SIM --> RULES["ETA + direction + known-count filter"]
-   COUNTS["Fixed simulated lane counts"] --> RULES
+   COUNTS["Simulated counts or YOLO sample-video detections"] --> RULES
    RULES --> UI
    RULES --> ADVICE["Tamil / English / Hindi advisory text"]
    ADVICE --> VOICE["Optional local eSpeak NG WAV"]
@@ -39,19 +39,18 @@ flowchart LR
 
 The direction heuristic is an illustrative route-segment rule (including an assumed right turn at the destination), not road-navigation geometry. Fixed J2 counts are L1=0, L2=6, L3=4; J3 counts are L1=2, L2=3, L3=8. Both select L3 for the example right-turn route; J2 excludes the empty but incompatible left-turn lane.
 
-### Historical demo screenshots (19 December baseline)
+### Final demo screenshots (2 January 2027)
 
-These are earlier local text-only captures, not screenshots of a real deployed traffic-control system.
+Actual Windows-laptop browser captures from the final YOLO video-sample run. This is the synthetic demonstration, not deployed traffic control.
 
-**Direction comes first.** L1 has zero vehicles, but does not support the simulated ambulance's right turn, so JAN-PATH selects L3.
+**Dashboard with actual sample-video detections and route-aligned lane selection.**
 
-![Simulated lane decision showing L3 selected for the right turn](screenshots/simulated-lane-decision.jpg)
+![JAN-PATH final YOLO dashboard](screenshots/final-yolo-dashboard.jpg)
 
-**Completed report (historical).** The older screenshot included an ETA-based time-saved estimate. The current report instead says actual time saving was not measured.
+**Completed incident report:** two junctions traversed, L3 recommended twice, both high urgency, no measured real-world time savings.
 
-![Historical completed incident report](screenshots/simulation-incident-report.jpg)
-
-## Run locally
+![JAN-PATH final incident report](screenshots/final-incident-report.jpg)
+\n## Run locally
 
 Requirements: Python 3.12 (or compatible Python 3.x), Node.js and npm, and a modern browser. The initial dependency installation and OpenStreetMap tiles need internet; the simulated route, lane counts, text and incident report do not. No paid API, camera, GPS device, sample footage or YOLO model is needed for the default demo.
 
@@ -142,7 +141,7 @@ Build the React dashboard for `/api` as above. No AWS account, paid API or GPU i
 python scripts/run_local_yolo.py
 ```
 
-Open `http://127.0.0.1:8000/` after the six sample counts print and the server starts. The launcher precomputes counts before serving the dashboard so model startup cannot time out the first frontend poll. If samples or dependencies are unavailable, explicitly restart with `python scripts/run_local_yolo.py --simulated` for labeled fallback counts. Use the offline eSpeak NG environment setting below for local speech.
+Open `http://127.0.0.1:8000/` after the sample counts print and the server starts. The launcher precomputes counts before serving the dashboard so model startup cannot time out the first frontend poll. If samples or dependencies are unavailable, explicitly restart with `python scripts/run_local_yolo.py --simulated` for labeled fallback counts. Use the offline eSpeak NG environment setting below for local speech.
 
 **Verified on 2 January:** actual YOLO detections, J2/J3 API, Windows browser mission through both junctions, completed incident report, and separate non-silent Tamil/English/Hindi WAV responses while in YOLO mode. 38 Python tests (including four new sample tests) and 7 React tests passed; production build passed. The full mission is still a synthetic demonstration, and no actual time-savings or detector accuracy claim is made.
 
@@ -191,6 +190,8 @@ For the one-window build, prefix these routes with `/api`. `backend.main` serves
 
 ## Tests and verified status
 
+See [final showcase verification (2 January 2027)](FINAL_VERIFICATION.md) for the 45 passing tests, actual original-video detections, directional and unknown-occupancy checks, and multilingual offline voice results.
+
 From the repository root (Python demo dependencies installed):
 
 ```bash
@@ -214,7 +215,7 @@ python scripts/smoke_demo.py
 
 The HTTP smoke launches the local server, verifies production entrypoints, runs the accelerated J2 → J3 mission, checks the report and stop/replay behaviour, then shuts down. Cloud TTS and YOLO are disabled for this verification.
 
-**27 December 2026 Windows verification:** GitHub implementation commit `9f98321` includes the tested offline voice and reliability fixes. Both original laptop project folders were synchronized then; 34 Python tests, 7 React/Jest tests, a production build and actual local HTTP mission passed. Local Tamil, English and Hindi WAV playback was verified on that laptop. See [release notes](RELEASE_NOTES.md). Later physical laptop synchronization is not asserted.
+**27 December 2026 Windows verification:** GitHub implementation commit `9f98321` includes the tested offline voice and reliability fixes. Both original laptop project folders were synchronized then; 34 Python tests, 7 React/Jest tests, a production build and actual local HTTP mission passed. Local Tamil, English and Hindi WAV playback was verified on that laptop. See [release notes](RELEASE_NOTES.md). The 2 January 2027 run supersedes this historical baseline.
 
 **31 December 2026 clean-checkout verification:** At the same implementation commit, 34 Python tests and 7 React/Jest tests passed again on Linux. The production same-origin build compiled, and the actual HTTP smoke served both assets, completed J2 → J3 in 28 seconds of demonstration time, selected L3 twice, recorded one high-urgency event, reported no measured time savings, and passed stop/replay. A separate real eSpeak NG 1.52.0 API test returned non-silent Tamil, English and Hindi WAVs and rejected stale voice after stop (HTTP 409). No cloud inference or paid API was used. This Linux verification does not replace a fresh physical-laptop or Android playback check.
 
@@ -233,7 +234,7 @@ The HTTP smoke launches the local server, verifies production entrypoints, runs 
 | `tests/` | Backend regression and voice fallback tests |
 | `scripts/smoke_demo.py` | Local HTTP mission verification |
 | `yolo-test/` | Historical optional sample-video experiments; existing tracked YOLOv8n checkpoint |
-| `screenshots/` | Historical local demo captures |
+| `screenshots/` | Final and historical local demo captures |
 
 The legacy `requirements.txt` is a broad historical environment export; use `requirements-demo.txt` for the documented showcase. The existing `yolo-test/yolov8n.pt` is a legacy checkpoint already tracked in Git; it is not loaded during the default simulation. Original footage and the eSpeak NG binary are not bundled; the permission-confirmed original-video excerpt pack is included. YOLO sample-video operation was reverified on the Windows laptop on 2 January 2027. Use appropriately licensed footage and a trusted checkpoint; the original sample videos are kept local and not bundled; the same original video sources are included as separately credited short excerpts. Do not commit credentials, private footage, generated audio, new model weights or local dependency folders.
 
