@@ -50,7 +50,9 @@ Actual Windows-laptop browser captures from the final YOLO video-sample run. Thi
 **Completed incident report:** two junctions traversed, L3 recommended twice, both high urgency, no measured real-world time savings.
 
 ![JAN-PATH final incident report](screenshots/final-incident-report.jpg)
-\n## Run locally
+
+
+## Run locally
 
 Requirements: Python 3.12 (or compatible Python 3.x), Node.js and npm, and a modern browser. The initial dependency installation and OpenStreetMap tiles need internet; the simulated route, lane counts, text and incident report do not. No paid API, camera, GPS device, sample footage or YOLO model is needed for the default demo.
 
