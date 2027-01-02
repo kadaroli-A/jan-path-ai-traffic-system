@@ -23,6 +23,7 @@ from backend.services.incident_report import (
 )
 from backend.services.tts_service import generate_multilingual_tts
 from backend.services import offline_voice
+from backend.services.tamil_advisory import tamil_advisory
 
 DEBUG = False
 TTS_ENABLED = os.getenv("JANPATH_TTS_ENABLED", "false").lower() not in {"0", "false", "no"}
@@ -339,17 +340,10 @@ def generate_advisory(selected_lane, eta, urgency):
 
     if selected_lane is None:
         return {
-            "tamil": "வழி கிடைக்கவில்லை.",
+            "tamil": tamil_advisory(None, urgency),
             "english": "No clear lane available.",
             "hindi": "कोई स्पष्ट लेन उपलब्ध नहीं है।"
         }
-
-    lane_map_ta = {
-        "L1": "இடது வழித்தடத்தில் உள்ள வாகனங்கள்",
-        "L2": "நடுப்பாதையில் உள்ள வாகனங்கள்",
-        "L3": "வலது வழித்தடத்தில் உள்ள வாகனங்கள்",
-        "L4": "திருப்பும் பாதையில் உள்ள வாகனங்கள்"
-    }
 
     lane_map_en = {
         "L1": "Vehicles in the left lane",
@@ -365,18 +359,12 @@ def generate_advisory(selected_lane, eta, urgency):
         "L4": "मुड़ने वाली लेन के वाहन"
     }
 
-    lane_ta = lane_map_ta.get(selected_lane, "அனைத்து வாகனங்களும்")
     lane_en = lane_map_en.get(selected_lane, "All vehicles")
     lane_hi = lane_map_hi.get(selected_lane, "सभी वाहन")
 
     if urgency == "HIGH":
 
-        tamil = (
-            f"கவனம்! அவசர ஆம்புலன்ஸ் இன்னும் {eta} வினாடிகளில் "
-            f"இந்த சந்திப்பை அடையும். "
-            f"{lane_ta} பாதுகாப்பாக ஓரமாக நகர்ந்து "
-            f"ஆம்புலன்ஸுக்கு உடனடியாக வழி விடுங்கள்."
-        )
+        tamil = tamil_advisory(selected_lane, urgency)
 
         english = (
             f"Attention! Emergency ambulance will reach the junction in "
@@ -392,12 +380,7 @@ def generate_advisory(selected_lane, eta, urgency):
 
     else:
 
-        tamil = (
-            f"கவனம்! அவசர ஆம்புலன்ஸ் இன்னும் {eta} வினாடிகளில் "
-            f"இந்த சந்திப்பை அடையும். "
-            f"{lane_ta} தயவுசெய்து பாதுகாப்பாக "
-            f"ஓரமாக நகர்ந்து வழி விடுங்கள்."
-        )
+        tamil = tamil_advisory(selected_lane, urgency)
 
         english = (
             f"Attention! Emergency ambulance will reach the junction in "

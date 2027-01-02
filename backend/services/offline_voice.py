@@ -4,6 +4,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 from threading import BoundedSemaphore
+from .tamil_advisory import clip_for_text
 
 LANGUAGES = {"tamil": "ta", "english": "en", "hindi": "hi"}
 _SLOT = BoundedSemaphore(1)
@@ -19,6 +20,13 @@ def render_wav(language, text):
         raise ValueError("Invalid advisory")
     if not available():
         raise RuntimeError("Offline voice not configured")
+    if language == "tamil":
+        clip = clip_for_text(text)
+        if clip is not None and clip.is_file():
+            data = clip.read_bytes()
+            if len(data) > 44 and data.startswith(b"RIFF") and data[8:12] == b"WAVE":
+                return data
+            # Missing/corrupt assets use existing text-safe fallback.
     if not _SLOT.acquire(blocking=False):
         raise RuntimeError("Offline voice busy")
     try:

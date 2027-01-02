@@ -40,3 +40,7 @@ See [video sources and permissions](public-samples/README.md), [README setup](RE
 ## Windows device follow-up (2 January 2027)
 
 Ran the lightweight simulation with actual offline eSpeak NG voice (YOLO counts were verified separately in the final release test). On the physical laptop browser, Tamil, English and Hindi all reached the visible Playing voice state; Stop voice displayed Voice stopped. The mission completed as expected. A local Windows audio diagnostic confirmed one input and one output device, successful default-output playback and 64,000 bytes of non-silent microphone PCM (no recording saved or shared). System volume and device preferences were left unchanged. Subjective acoustic speaker quality is not independently certified.
+
+## Tamil pronunciation improvement (2 January 2027)
+
+The user preferred neural Voice B after listening to both alternatives. The selected Piper Tamil model (speaker 2) supplies 11 complete local WAV clips, including lane-specific and no-known-lane announcements. The text exactly matches the recording; modelled numeric ETA remains visible on screen. The release does not require a new model download or inference on the laptop. English/Hindi eSpeak and all traffic/YOLO rules are unchanged. 41/41 backend regression tests passed, including 3 new Tamil audio and source-text checks. No paid voice calls.

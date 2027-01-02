@@ -14,7 +14,7 @@ JAN-PATH is a final-year ECE project built with React and FastAPI. It simulates 
 | Lane decision | A deterministic direction-aware rule filters incompatible lanes and chooses the least congested eligible lane **with a known count**. |
 | Occupancy | Fixed, labelled **SIMULATED** lane counts in the default mode; **VIDEO SAMPLE** counts in YOLO mode. Unknown occupancy is not interpreted as zero vehicles. |
 | Dashboard | React/Leaflet visualization, junction and signal illustrations, lane recommendations, urgency, connection recovery, and Stop simulation / Start or replay. |
-| Advisory | Tamil, English and Hindi text; optional local eSpeak NG audio. A stale or stopped mission clears its recommendation and playback. |
+| Advisory | Tamil, English and Hindi text; offline neural Tamil Voice B and optional eSpeak NG English/Hindi audio. A stale or stopped mission clears its recommendation and playback. |
 | Incident report | Traversed junctions, actual returned lane recommendations, urgency and end reason. The report does not claim measured travel-time savings. |
 | Computer vision | Verified local YOLOv8 CPU inference on prerecorded samples; actual detected counts feed the lane decision. The default simulation remains available without model dependencies. |
 
@@ -30,7 +30,7 @@ flowchart LR
    COUNTS["Simulated counts or YOLO sample-video detections"] --> RULES
    RULES --> UI
    RULES --> ADVICE["Tamil / English / Hindi advisory text"]
-   ADVICE --> VOICE["Optional local eSpeak NG WAV"]
+   ADVICE --> VOICE["Offline neural Tamil / local eSpeak NG WAV"]
    ADVICE --> UI
    VOICE --> UI
    RULES --> REPORT["Simulation incident report"]
@@ -149,7 +149,7 @@ Open `http://127.0.0.1:8000/` after the sample counts print and the server start
 
 ### Optional free offline Tamil / English / Hindi advisory audio
 
-The default demo is text-only. For local synthetic audio, install or extract [official eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) with its language data. Set the executable path **before** starting either backend:
+The default demo is text-only until the offline voice executable is configured. Tamil uses the bundled, user-selected neural Voice B (pre-rendered Piper Tamil announcements); English and Hindi use the local eSpeak NG engine. No additional Tamil model installation is needed. For local offline audio, install or extract [official eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) with its language data. Set the executable path **before** starting either backend:
 
 Linux/macOS:
 
@@ -163,7 +163,7 @@ Windows PowerShell (replace the example path with the installed executable):
 $env:JANPATH_OFFLINE_TTS_EXECUTABLE = "C:\path\to\espeak-ng.exe"
 ```
 
-Keep `JANPATH_TTS_ENABLED=false` and `JANPATH_YOLO_ENABLED=false` (or PowerShell equivalents). Restart the backend. In an active simulation select **Speak Tamil**, **Speak English** or **Speak Hindi**. Use **Stop voice** to cancel. The server synthesizes its current advisory, not arbitrary user-provided text, and returns a local WAV. Stale junctions and stopped simulations cannot request active advisory audio. Missing or unavailable eSpeak NG leaves text readable.
+Keep `JANPATH_TTS_ENABLED=false` and `JANPATH_YOLO_ENABLED=false` (or PowerShell equivalents). Restart the backend. In an active simulation select **Speak Tamil**, **Speak English** or **Speak Hindi**. Use **Stop voice** to cancel. The server returns audio for its current advisory, not arbitrary user-provided text. Tamil uses whole-sentence, lane/urgency-specific neural WAV recordings; exact rapidly changing ETA remains on the dashboard rather than being spoken in Tamil. English and Hindi retain their dynamic ETA narration. See [Tamil audio attribution and regeneration](backend/assets/tamil_advisories/README.md). Stale junctions and stopped simulations cannot request active advisory audio. Missing or unavailable eSpeak NG leaves text readable.
 
 The voice is synthetic, not the Sarvam cloud voice. The cloud/Sarvam and legacy pyttsx3 fallback paths remain optional and disabled in the default demo; cloud credentials and paid calls are not needed. Actual offline WAV playback was verified on the Windows laptop on 27 December 2026.
 
@@ -188,7 +188,7 @@ For the one-window build, prefix these routes with `/api`. `backend.main` serves
 | GET | `/ambulance/{ambulance_id}` | Current synthetic ambulance position and route |
 | GET | `/priority-junction/{ambulance_id}` | Current recommendation or standby |
 | GET | `/incident-report/{ambulance_id}` | Simulation report |
-| GET | `/offline-advisory/{ambulance_id}/{junction_id}/{language}` | On-demand current advisory WAV when eSpeak NG is configured |
+| GET | `/offline-advisory/{ambulance_id}/{junction_id}/{language}` | On-demand current advisory WAV (bundled Tamil neural voice; eSpeak NG for English and Hindi) |
 
 ## Tests and verified status
 
@@ -238,7 +238,7 @@ The HTTP smoke launches the local server, verifies production entrypoints, runs 
 | `yolo-test/` | Historical optional sample-video experiments; existing tracked YOLOv8n checkpoint |
 | `screenshots/` | Final and historical local demo captures |
 
-The legacy `requirements.txt` is a broad historical environment export; use `requirements-demo.txt` for the documented showcase. The existing `yolo-test/yolov8n.pt` is a legacy checkpoint already tracked in Git; it is not loaded during the default simulation. Original footage and the eSpeak NG binary are not bundled; the permission-confirmed original-video excerpt pack is included. YOLO sample-video operation was reverified on the Windows laptop on 2 January 2027. Use appropriately licensed footage and a trusted checkpoint; the original sample videos are kept local and not bundled; the same original video sources are included as separately credited short excerpts. Do not commit credentials, private footage, generated audio, new model weights or local dependency folders.
+The legacy `requirements.txt` is a broad historical environment export; use `requirements-demo.txt` for the documented showcase. The existing `yolo-test/yolov8n.pt` is a legacy checkpoint already tracked in Git; it is not loaded during the default simulation. Original footage and the eSpeak NG binary are not bundled; the permission-confirmed original-video excerpt pack is included. YOLO sample-video operation was reverified on the Windows laptop on 2 January 2027. Use appropriately licensed footage and a trusted checkpoint; the original sample videos are kept local and not bundled; the same original video sources are included as separately credited short excerpts. Do not commit credentials, private footage, transient generated audio, new model weights or local dependency folders. Reviewed, licensed Tamil announcement assets are deliberately bundled.
 
 Earlier voice-fallback and deployment notes remain in the repository for development history, not as a production guarantee or the current setup procedure. Follow this README and [release notes](RELEASE_NOTES.md) for the verified showcase.
 
