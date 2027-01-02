@@ -9,7 +9,7 @@ sys.path.insert(0, str(ROOT))
 parser = argparse.ArgumentParser()
 parser.add_argument("--simulated", action="store_true", help="Use clearly labeled fixed fallback counts")
 parser.add_argument("--port", default=8000, type=int)
-parser.add_argument("--public-samples", action="store_true", help="Use the openly licensed repository video excerpts")
+parser.add_argument("--public-samples", action="store_true", help="Use the bundled original-video excerpts")
 args = parser.parse_args()
 if args.simulated and args.public_samples:
     parser.error("Choose either --simulated or --public-samples")
@@ -19,7 +19,7 @@ if not args.simulated:
     public = ROOT / "public-samples"
     if args.public_samples or (not os.getenv("JANPATH_VIDEO_DIR") and not all((original / n).is_file() for n in needed)):
         os.environ["JANPATH_VIDEO_DIR"] = str(public)
-        print("Using licensed public sample-video pack", flush=True)
+        print("Using bundled original sample-video excerpts", flush=True)
     else:
         print("Using local sample-video folder", flush=True)
 os.environ["JANPATH_YOLO_ENABLED"] = "false" if args.simulated else "true"
